@@ -225,7 +225,7 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
           .eq('Email', email)
           .eq('Completed', true)
           .in('ExerciseID', ids)
-          .order('CreatedAt', { ascending: false })
+          .order('CreatedAt', { ascending: false, nullsFirst: false }) // old rows without a date go last, not first
           .range(from, from + 999)
         if (error || !data) break
         rows.push(...(data as Row[]))
