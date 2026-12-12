@@ -69,7 +69,7 @@ export default function ExercisePicker({ email, title = 'בחירת תרגילי
           .select('ExerciseID, CreatedAt, RepsDone, DurationSec, WeightKG')
           .eq('Email', email)
           .eq('Completed', true)
-          .order('CreatedAt', { ascending: false })
+          .order('CreatedAt', { ascending: false, nullsFirst: false }) // old rows without a date go last, not first
           .limit(600),
       ])
       if (cancelled) return
