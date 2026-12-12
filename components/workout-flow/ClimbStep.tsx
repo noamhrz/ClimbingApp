@@ -148,6 +148,16 @@ export default function ClimbStep(props: Props) {
 
   // ===== Lead: one entry per ascent; "+ עלייה נוספת" continues a route =====
   const [activeKey, setActiveKey] = useState<string | null>(null)
+  // "+ עלייה נוספת" sits by the route card, the outcome buttons are above it: scroll up to the
+  // banner ("עלייה 2 על …") and light it up, so it's clear what to tap next
+  const leadBanner = useRef<HTMLDivElement>(null)
+  const [flash, setFlash] = useState(false)
+  const continueRoute = (key: string, gradeID: number | null) => {
+    setActiveKey(key); setType('Lead'); setGradeByType(p => ({ ...p, Lead: gradeID }))
+    requestAnimationFrame(() => leadBanner.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+    setFlash(true)
+    setTimeout(() => setFlash(false), 1400)
+  }
   const leadKey = (r: ClimbingRoute) => r.routeKey || r.id
   const goesOf = (key: string) => routes.filter(r => r.climbType === 'Lead' && leadKey(r) === key)
   const outcomeOf = (r: ClimbingRoute): LeadOutcome =>
@@ -336,12 +346,12 @@ export default function ClimbStep(props: Props) {
 
       {type === 'Lead' ? (
         <section className="flex flex-col gap-2.5">
-          <div className={`flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-3 border ${activeFirst ? 'border-2 border-accent bg-accent/10' : 'border-line bg-surface'}`}>
+          <div ref={leadBanner} className={`flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-3 border scroll-mt-24 transition-shadow duration-500 ${activeFirst ? 'border-2 border-accent bg-accent/10' : 'border-line bg-surface'} ${flash ? 'ring-4 ring-accent/50 shadow-lg' : ''}`}>
             <div className="min-w-0">
               <p className="text-lg font-extrabold">
                 {activeFirst ? `עלייה ${activeGoes.length + 1} על ${labelOf(activeFirst)}${activeFirst.routeName ? ` · ${activeFirst.routeName}` : ''}` : `${gradeLabel} · מסלול חדש`}
               </p>
-              <p className="text-[13px] text-fg-3">{activeFirst ? 'מה קרה בעלייה הזאת?' : 'כל לחיצה רושמת עלייה'}</p>
+              <p className="text-[13px] text-fg-3">{activeFirst ? 'מה קרה בעלייה הזאת? בחרו למטה ↓' : 'כל לחיצה רושמת עלייה'}</p>
             </div>
             {activeFirst && (
               <button type="button" onClick={() => setActiveKey(null)} className="shrink-0 h-10 px-3 rounded-xl border border-line-strong bg-surface text-sm font-bold text-fg-2">מסלול חדש</button>
@@ -471,7 +481,7 @@ export default function ClimbStep(props: Props) {
                     <span className={`text-sm font-extrabold ${cleanAt >= 0 ? 'text-success' : tops.length ? 'text-warning' : 'text-danger'}`}>{status}</span>
                     <button
                       type="button"
-                      onClick={() => { setActiveKey(key); setType('Lead'); setGradeByType(p => ({ ...p, Lead: g0.gradeID })) }}
+                      onClick={() => continueRoute(key, g0.gradeID)}
                       className="shrink-0 h-10 px-3 rounded-xl border border-dashed border-accent text-accent text-sm font-extrabold"
                     >
                       + עלייה נוספת
