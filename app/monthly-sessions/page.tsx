@@ -464,9 +464,9 @@ function MonthlySessionsContent() {
                         </span>
                       )}
                       {canEdit && (
-                        <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 transition-opacity">
-                          <button onClick={() => setEditingCoachTodo({ id: todo.TodoID, task: todo.Task })} className="p-1.5 text-faint hover:text-accent rounded" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
-                          <button onClick={() => handleDeleteCoachTodo(todo.TodoID)} className="p-1.5 text-faint hover:text-danger rounded" title="מחק"><LuTrash2 aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                        <div className="flex gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+                          <button onClick={() => setEditingCoachTodo({ id: todo.TodoID, task: todo.Task })} aria-label="עריכה" className="w-9 h-9 grid place-items-center text-faint hover:text-accent rounded-lg" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                          <DeleteButton onDelete={() => handleDeleteCoachTodo(todo.TodoID)} />
                         </div>
                       )}
                     </>
@@ -506,9 +506,9 @@ function MonthlySessionsContent() {
                       </span>
                       <DueChip due={todo.DueDate} done={todo.Completed} editable={canEdit} onChange={d => handleAthleteDue(todo.TodoID, d)} />
                       {canEdit && (
-                        <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 transition-opacity">
-                          <button onClick={() => setEditingAthleteTodo({ id: todo.TodoID, task: todo.Task })} className="p-1.5 text-faint hover:text-accent rounded" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
-                          <button onClick={() => handleDeleteAthleteTodo(todo.TodoID)} className="p-1.5 text-faint hover:text-danger rounded" title="מחק"><LuTrash2 aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                        <div className="flex gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+                          <button onClick={() => setEditingAthleteTodo({ id: todo.TodoID, task: todo.Task })} aria-label="עריכה" className="w-9 h-9 grid place-items-center text-faint hover:text-accent rounded-lg" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                          <DeleteButton onDelete={() => handleDeleteAthleteTodo(todo.TodoID)} />
                         </div>
                       )}
                     </>
@@ -540,9 +540,9 @@ function MonthlySessionsContent() {
                     <>
                       <span className="flex-1 text-sm text-fg">{ac.Content}</span>
                       {canEdit && (
-                        <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 transition-opacity">
-                          <button onClick={() => setEditingAchievement({ id: ac.AchievementID, content: ac.Content })} className="p-1.5 text-faint hover:text-accent rounded" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
-                          <button onClick={() => handleDeleteAchievement(ac.AchievementID)} className="p-1.5 text-faint hover:text-danger rounded" title="מחק"><LuTrash2 aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                        <div className="flex gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+                          <button onClick={() => setEditingAchievement({ id: ac.AchievementID, content: ac.Content })} aria-label="עריכה" className="w-9 h-9 grid place-items-center text-faint hover:text-accent rounded-lg" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                          <DeleteButton onDelete={() => handleDeleteAchievement(ac.AchievementID)} />
                         </div>
                       )}
                     </>
@@ -574,9 +574,9 @@ function MonthlySessionsContent() {
                     <>
                       <span className="flex-1 text-sm text-fg">{hl.Content}</span>
                       {canEdit && (
-                        <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 transition-opacity">
-                          <button onClick={() => setEditingHighlight({ id: hl.HighlightID, content: hl.Content })} className="p-1.5 text-faint hover:text-accent rounded" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
-                          <button onClick={() => handleDeleteHighlight(hl.HighlightID)} className="p-1.5 text-faint hover:text-danger rounded" title="מחק"><LuTrash2 aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                        <div className="flex gap-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100">
+                          <button onClick={() => setEditingHighlight({ id: hl.HighlightID, content: hl.Content })} aria-label="עריכה" className="w-9 h-9 grid place-items-center text-faint hover:text-accent rounded-lg" title="ערוך"><LuPencil aria-hidden className="inline-block w-[1.1em] h-[1.1em] align-[-0.15em]" /></button>
+                          <DeleteButton onDelete={() => handleDeleteHighlight(hl.HighlightID)} />
                         </div>
                       )}
                     </>
@@ -636,5 +636,24 @@ function DueChip({ due, done, editable, onChange }: { due: string | null; done: 
         className="absolute inset-0 opacity-0 cursor-pointer"
       />
     </label>
+  )
+}
+
+// ── Delete with a second tap: the first turns it into "למחוק?", the second deletes (3 s to decide) ──
+function DeleteButton({ onDelete }: { onDelete: () => void }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3000)
+    return () => clearTimeout(t)
+  }, [armed])
+  return armed ? (
+    <button type="button" onClick={() => { setArmed(false); onDelete() }} className="h-9 px-2.5 rounded-lg bg-danger text-on-accent text-xs font-bold whitespace-nowrap">
+      למחוק?
+    </button>
+  ) : (
+    <button type="button" onClick={() => setArmed(true)} aria-label="מחיקה" title="מחק" className="w-9 h-9 grid place-items-center text-faint hover:text-danger rounded-lg">
+      <LuTrash2 aria-hidden className="w-[1.1em] h-[1.1em]" />
+    </button>
   )
 }
