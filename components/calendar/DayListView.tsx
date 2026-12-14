@@ -18,7 +18,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { LuBatteryLow, LuCalendar, LuCircleCheck, LuCircleX, LuHourglass, LuHouse, LuLightbulb, LuList, LuMessageSquare, LuSunMedium, LuTimer } from 'react-icons/lu'
+import { LuBatteryLow, LuCalendar, LuCircleCheck, LuCircleX, LuHourglass, LuHouse, LuLightbulb, LuList, LuMessageSquare, LuPlay, LuSunMedium, LuTimer } from 'react-icons/lu'
 
 interface CalendarEvent {
   id: number
@@ -49,6 +49,10 @@ interface Props {
   onReorder?: (orderedIds: number[]) => void
   pendingIds?: Set<number>
   isDesktop?: boolean
+  /** today, 2+ open workouts: run them all in a row (in this order) */
+  onStartDay?: (events: CalendarEvent[]) => void
+  /** today, nothing scheduled: start a workout right now */
+  onStartNow?: () => void
 }
 
 // A workout counts as missed only after its day is over: today's workouts that
@@ -224,6 +228,8 @@ export default function DayListView({
   onReorder,
   pendingIds,
   isDesktop,
+  onStartDay,
+  onStartNow,
 }: Props) {
   const [sortedEvents, setSortedEvents] = useState<CalendarEvent[]>([])
 
@@ -432,12 +438,36 @@ export default function DayListView({
 
       {/* Events List */}
       <div className="p-6">
+        {isToday && onStartDay && sortedEvents.filter(e => !e.completed).length >= 2 && (
+          <div className="max-w-3xl mx-auto mb-4">
+            <button
+              type="button"
+              onClick={() => onStartDay(sortedEvents.filter(e => !e.completed))}
+              className="w-full min-h-14 rounded-2xl bg-accent text-on-accent text-lg font-extrabold inline-flex items-center justify-center gap-2 hover:bg-accent-hover"
+            >
+              <LuPlay aria-hidden className="w-5 h-5" />
+              כל אימוני היום ברצף ({sortedEvents.filter(e => !e.completed).length})
+            </button>
+            <p className="text-xs text-muted text-center mt-1.5">אחד אחרי השני לפי הסדר. כל אימון נשמר כשמסיימים אותו.</p>
+          </div>
+        )}
         {sortedEvents.length === 0 ? (
           <div className="text-center py-16">
             <LuSunMedium aria-hidden className="w-20 h-20 mx-auto mb-6 text-warning" strokeWidth={1.25} />
             <h3 className="text-2xl font-bold text-fg-2 mb-2">יום מנוחה</h3>
             <p className="text-muted">אין אימונים מתוכננים היום</p>
-            <p className="text-faint text-sm mt-2">תהנה מהיום החופשי! 😊</p>
+            {isToday && onStartNow ? (
+              <button
+                type="button"
+                onClick={onStartNow}
+                className="mt-6 inline-flex items-center gap-2 min-h-12 px-6 rounded-full bg-accent text-on-accent font-extrabold hover:bg-accent-hover"
+              >
+                <LuPlay aria-hidden className="w-5 h-5" />
+                התחלת אימון עכשיו
+              </button>
+            ) : (
+              <p className="text-faint text-sm mt-2">תהנה מהיום החופשי! 😊</p>
+            )}
           </div>
         ) : isDesktop && onReorder ? (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -515,6 +545,19 @@ export default function DayListView({
                 </div>
               )
             })}
+          </div>
+        )}
+        {/* today already has workouts (done or not): one more, right now */}
+        {isToday && onStartNow && sortedEvents.length > 0 && (
+          <div className="max-w-3xl mx-auto mt-4">
+            <button
+              type="button"
+              onClick={onStartNow}
+              className="w-full min-h-12 rounded-2xl border-2 border-dashed border-accent/60 text-accent font-extrabold inline-flex items-center justify-center gap-2 hover:bg-accent/10"
+            >
+              <LuPlay aria-hidden className="w-4 h-4" />
+              אימון נוסף עכשיו
+            </button>
           </div>
         )}
       </div>
