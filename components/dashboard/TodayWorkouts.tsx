@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import { startOfDay, endOfDay } from 'date-fns'
+import { startDayHref } from '@/lib/day-sequence'
 import { LuCalendarDays, LuCircleCheck, LuHourglass, LuMessageSquare, LuPlay, LuEye, LuSunMedium } from 'react-icons/lu'
 import { Skeleton } from '@/components/ui/Skeleton'
 
@@ -101,6 +102,15 @@ export default function TodayWorkouts({ email }: { email?: string }) {
             ללוח האימונים
           </Link>
         </div>
+      )}
+
+      {items && items.filter(i => !i.completed).length >= 2 && (
+        <Link
+          href={startDayHref(items.filter(i => !i.completed))}
+          className="mb-3 flex w-full min-h-12 items-center justify-center gap-2 rounded-xl bg-accent text-on-accent font-extrabold hover:bg-accent-hover"
+        >
+          <LuPlay aria-hidden className="w-4 h-4" />כל אימוני היום ברצף ({items.filter(i => !i.completed).length})
+        </Link>
       )}
 
       {items && items.length > 0 && (

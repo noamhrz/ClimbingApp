@@ -23,6 +23,8 @@ import ExercisePicker, { type PickedExercise } from '@/components/workout-flow/E
 import IntervalTimer from '@/components/workout-flow/IntervalTimer'
 import DurationTimer from '@/components/workout-flow/DurationTimer'
 import { FREE_SESSION_COLOR } from '@/lib/free-session'
+import DayStepOverlay, { type DayState } from '@/components/workout-flow/DayStepOverlay'
+import { parseDay, workoutHref } from '@/lib/day-sequence'
 
 export default function WorkoutDetailClient({ id }: { id: number }) {
   const { activeUser, loading: authLoading } = useAuth()
@@ -96,6 +98,9 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
 
   // 🐛 FIX: Prevent double-submit
   const [isSaving, setIsSaving] = useState(false)
+  // "all of today's workouts in a row" (?day=…): after saving, the next one or the day's summary
+  const dayParamStr = searchParams.get('day') || ''
+  const [dayState, setDayState] = useState<DayState | null>(null)
 
   const [toast, setToast] = useState<{ text: string; color: string } | null>(null)
   const showToast = (text: string, color: string, ms = 1600) => {
@@ -887,12 +892,39 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
         if (routesErr) throw routesErr
       }
 
-      showToast('✅ האימון נשמר בהצלחה!', 'blue')
+      // in "all of today's workouts" the next screen says it was saved (a toast would cover its button)
+      if (!parseDay(dayParamStr).length) showToast('✅ האימון נשמר בהצלחה!', 'blue')
       clearDraft()
       try { localStorage.removeItem(stepKey) } catch { /* storage unavailable */ }
-      setTimeout(() => {
-        router.push('/calendar')
-      }, 800)
+      const dayItems = parseDay(dayParamStr)
+      if (dayItems.length && calendarId) {
+        // where the day stands now (another device may have finished one meanwhile)
+        const ids = dayItems.map(i => i.calendarId)
+        const [{ data: cal }, { data: ws }] = await Promise.all([
+          supabase.from('Calendar').select('CalendarID, WorkoutID, Completed, ActualMinutes').in('CalendarID', ids),
+          supabase.from('Workouts').select('WorkoutID, Name').in('WorkoutID', [...new Set(dayItems.map(i => i.workoutId))]),
+        ])
+        const calBy = new Map((cal ?? []).map(c => [c.CalendarID as number, c]))
+        const nameBy = new Map((ws ?? []).map(w => [w.WorkoutID as number, w.Name as string]))
+        const items = dayItems.map(i => ({
+          ...i,
+          name: nameBy.get(i.workoutId) ?? `אימון #${i.workoutId}`,
+          done: i.calendarId === Number(calendarId) || !!calBy.get(i.calendarId)?.Completed,
+          minutes: (calBy.get(i.calendarId)?.ActualMinutes as number | null) ?? (i.calendarId === Number(calendarId) ? Math.round(actualMinutes || 0) || null : null),
+        }))
+        const here = items.findIndex(i => i.calendarId === Number(calendarId))
+        const next = [...items.slice(here + 1), ...items.slice(0, Math.max(0, here))].find(i => !i.done) ?? null
+        const emailQ = emailFromQuery ? `&email=${encodeURIComponent(emailFromQuery)}` : ''
+        setDayState({
+          justSaved: workout.Name,
+          items,
+          next: next && { name: next.name, href: workoutHref(next, dayParamStr) + emailQ },
+        })
+      } else {
+        setTimeout(() => {
+          router.push('/calendar')
+        }, 800)
+      }
     } catch (err) {
       console.error('❌ שגיאה בשמירה:', err)
       // Show the real reason (DB message + code) so a failed save can be diagnosed from the phone
@@ -1198,6 +1230,7 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
   }
   return (
     <>
+      {dayState && <DayStepOverlay state={dayState} onFinish={() => router.push('/calendar')} onNext={href => router.push(href)} />}
       {timer && timerEx && timer.kind === 'duration' && (
         <DurationTimer
           plan={{
