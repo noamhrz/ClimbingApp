@@ -547,6 +547,19 @@ export default function DayListView({
             })}
           </div>
         )}
+        {/* today already has workouts (done or not): one more, right now */}
+        {isToday && onStartNow && sortedEvents.length > 0 && (
+          <div className="max-w-3xl mx-auto mt-4">
+            <button
+              type="button"
+              onClick={onStartNow}
+              className="w-full min-h-12 rounded-2xl border-2 border-dashed border-accent/60 text-accent font-extrabold inline-flex items-center justify-center gap-2 hover:bg-accent/10"
+            >
+              <LuPlay aria-hidden className="w-4 h-4" />
+              אימון נוסף עכשיו
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Summary Footer */}
