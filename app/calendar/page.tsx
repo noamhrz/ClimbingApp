@@ -21,6 +21,8 @@ import RangeMonthGrid from '@/components/calendar/RangeMonthGrid'
 import RangeToolPanel, { RANGE_TOOLS, RangeTool } from '@/components/calendar/RangeToolPanel'
 import WeekListView from '@/components/calendar/WeekListView'
 import DayListView from '@/components/calendar/DayListView'
+import StartNowSheet from '@/components/calendar/StartNowSheet'
+import { startDayHref } from '@/lib/day-sequence'
 import CalendarToolbar from '@/components/calendar/CalendarToolbar'
 import AssignedWorkoutsPanel, { PanelWorkout } from '@/components/calendar/AssignedWorkoutsPanel'
 import { copyPreviousWorkout } from '@/utils/copyPreviousWorkout'
@@ -62,6 +64,8 @@ interface Workout {
 export default function CalendarPage() {
   const { activeUser, currentUser, loading: authLoading } = useAuth()
   const activeEmail = useActiveUserEmail()
+  const [startNowOpen, setStartNowOpen] = useState(false)
+  const viewingOther = !!activeEmail && activeEmail !== currentUser?.Email
   const isAdmin = currentUser?.Role === 'admin' || currentUser?.Role === 'coach'
   const router = useRouter()
 
@@ -1065,7 +1069,15 @@ export default function CalendarPage() {
               onReorder={!isMobile ? handleDayReorder : undefined}
               pendingIds={new Set(pendingChanges.keys())}
               isDesktop={!isMobile}
+              onStartDay={evs => {
+                const href = startDayHref(evs.map(e => ({ calendarId: Number(e.id), workoutId: e.WorkoutID })))
+                router.push(viewingOther ? `${href}&email=${encodeURIComponent(activeEmail!)}` : href)
+              }}
+              onStartNow={() => setStartNowOpen(true)}
             />
+            {startNowOpen && activeEmail && (
+              <StartNowSheet email={activeEmail} viewAs={viewingOther ? activeEmail : undefined} onClose={() => setStartNowOpen(false)} />
+            )}
             </div>
           ) : (
             <ActiveCalendar
