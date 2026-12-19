@@ -311,9 +311,10 @@ export default function ExerciseStep({ exercise: ex, position, last, bests, onCh
             <button
               type="button"
               onClick={onSkip}
-              className="shrink-0 mt-1 h-10 px-3 rounded-xl border border-line-strong bg-raised text-fg-3 text-sm font-bold inline-flex items-center gap-1"
+              aria-label="דילוג על התרגיל"
+              className="shrink-0 h-14 min-w-[88px] px-4 rounded-2xl border-2 border-line-strong bg-raised text-fg-2 text-base font-extrabold inline-flex items-center justify-center gap-1.5 active:scale-95 active:bg-surface"
             >
-              <LuX aria-hidden className="w-4 h-4" />דילוג
+              <LuX aria-hidden className="w-6 h-6" strokeWidth={2.5} />דילוג
             </button>
           )}
         </div>
