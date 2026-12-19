@@ -29,11 +29,13 @@ interface Props {
   // optional switch between sections (e.g. exercises / climbing)
   sections?: { key: string; label: string; active: boolean; onSelect: () => void }[]
   aboveActions?: ReactNode   // e.g. the rest timer
+  /** a smaller action in the bottom bar, next to the main button (e.g. skip this exercise) */
+  secondaryAction?: { label: string; icon?: ReactNode; onClick: () => void }
 }
 
 export default function WorkoutFlow({
   title, steps, index, onIndexChange, stepLabel,
-  primaryLabel, onPrimary, primaryDisabled, primaryTone = 'accent', onClose, sections, aboveActions,
+  primaryLabel, onPrimary, primaryDisabled, primaryTone = 'accent', onClose, sections, aboveActions, secondaryAction,
 }: Props) {
   const viewport = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
@@ -275,6 +277,15 @@ export default function WorkoutFlow({
           >
             <LuArrowRight aria-hidden className="w-6 h-6" />
           </button>
+          {secondaryAction && (
+            <button
+              type="button"
+              onClick={secondaryAction.onClick}
+              className="min-w-[84px] h-[58px] px-3 rounded-2xl border-2 border-line-strong bg-surface text-fg-2 font-extrabold inline-flex items-center justify-center gap-1 active:scale-95"
+            >
+              {secondaryAction.icon}{secondaryAction.label}
+            </button>
+          )}
           <button
             type="button"
             onClick={onPrimary}
