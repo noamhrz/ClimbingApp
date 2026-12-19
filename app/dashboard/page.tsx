@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient'
 import TimeRangeSelector from '@/components/dashboard/TimeRangeSelector'
 import StatsCards from '@/components/dashboard/StatsCards'
 import WellnessChart from '@/components/dashboard/WellnessChart'
+import DataExport from '@/components/dashboard/DataExport'
 import ClimbingVolumeChart from '@/components/dashboard/ClimbingVolumeChart'
 import { formatGradeAverage, gradeAverage, gradeScale, GradedClimb, GradeScale, GradeType } from '@/lib/grade-average'
 import ExerciseAmountChart from '@/components/dashboard/ExerciseAmountChart'
@@ -418,6 +419,8 @@ export default function DashboardPage() {
           </h2>
           <ExerciseAmountChart data={exerciseData} />
         </div>
+
+        {userToShow?.Email && <DataExport email={userToShow.Email} name={userToShow.Name || userToShow.Email} />}
 
         <MotivationalQuote />
       </div>
