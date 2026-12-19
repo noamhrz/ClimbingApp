@@ -17,7 +17,7 @@ import moment from 'moment-timezone'
 import { ilDate, ilDateOfTimestamp } from '@/lib/reports/dates'
 import { logTimeOf, logTimeNow } from '@/lib/log-time'
 import { useFormDraft } from '@/lib/useFormDraft'
-import { LuCircleCheck, LuLightbulb, LuLoaderCircle, LuMapPin, LuPlus } from 'react-icons/lu'
+import { LuCircleCheck, LuLightbulb, LuLoaderCircle, LuMapPin, LuPlus, LuX } from 'react-icons/lu'
 import { PageSkeleton } from '@/components/ui/Skeleton'
 import ExercisePicker, { type PickedExercise } from '@/components/workout-flow/ExercisePicker'
 import IntervalTimer from '@/components/workout-flow/IntervalTimer'
@@ -1107,7 +1107,6 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
             register={isCurrent ? fn => { finishRef.current = fn } : undefined}
             context={sl.ctx}
             earlier={earlierFor(ex, sl.set)}
-            onSkip={() => skipExercise(k)}
             alt={ex.AltExerciseID && altInfo[ex.AltExerciseID] ? { name: altInfo[ex.AltExerciseID].Name, onSwap: () => swapToAlt(k) } : undefined}
             onStartTimer={ex.IntervalWorkSec || ex.isDuration ? () => {
               timerLastSet.current = null
@@ -1298,6 +1297,11 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
         }}
         stepLabel={stepLabel}
         primaryLabel={primaryLabel}
+        secondaryAction={(() => {
+          // skip the exercise on screen: in the bottom bar, where the thumb is (it used to sit by the name)
+          const sl = !returning && stepIndex >= firstEx && stepIndex < climbIndex ? slots[stepIndex - firstEx] : null
+          return sl ? { label: 'דילוג', icon: <LuX aria-hidden className="w-5 h-5" strokeWidth={2.5} />, onClick: () => skipExercise(sl.k) } : undefined
+        })()}
         onPrimary={() => {
           if (onSummary && missingLocation) {
             // no location yet: point at the picker on this screen instead of failing
