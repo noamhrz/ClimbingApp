@@ -2,7 +2,8 @@
 
 // Under the wellness notes: the last 10 notes written on workouts (Calendar.ClimberNotes, the
 // summary's "how was the workout?") and on exercises (ExerciseLogs.Notes), newest first, each
-// with its date and what it is about. Not tied to the time-range filter.
+// with its date and what it is about. Only the last two months, so old notes don't pile up;
+// not tied to the time-range filter.
 
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabaseClient'
@@ -23,12 +24,14 @@ export default function TrainingNotes({ email }: { email: string }) {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
+      const from = new Date(); from.setMonth(from.getMonth() - 2)
+      const since = from.toISOString().slice(0, 10)
       const [{ data: cal }, { data: logs }] = await Promise.all([
         supabase.from('Calendar').select('CalendarID, WorkoutID, StartTime, ClimberNotes')
-          .eq('Email', email).not('ClimberNotes', 'is', null).neq('ClimberNotes', '')
+          .eq('Email', email).gte('StartTime', since).not('ClimberNotes', 'is', null).neq('ClimberNotes', '')
           .order('StartTime', { ascending: false }).limit(10),
         supabase.from('ExerciseLogs').select('CalendarID, WorkoutID, ExerciseID, SetNumber, Notes, CreatedAt')
-          .eq('Email', email).not('Notes', 'is', null).neq('Notes', '')
+          .eq('Email', email).gte('CreatedAt', since).not('Notes', 'is', null).neq('Notes', '')
           .order('CreatedAt', { ascending: false, nullsFirst: false }).limit(10),
       ])
       const workoutIds = [...new Set([...(cal ?? []).map(c => c.WorkoutID), ...(logs ?? []).map(l => l.WorkoutID)].filter(Boolean))]
@@ -68,11 +71,12 @@ export default function TrainingNotes({ email }: { email: string }) {
     <div className="mt-6">
       <p className="text-sm font-medium text-fg-3 mb-2 text-right flex items-center gap-1.5">
         <LuNotebookPen aria-hidden className="w-4 h-4" />הערות על אימונים ותרגילים
+        <span className="text-xs text-muted font-normal">· חודשיים אחרונים</span>
       </p>
       {items === null ? (
         <p className="text-sm text-muted">טוען…</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-muted">עוד לא נכתבו הערות על אימונים או תרגילים.</p>
+        <p className="text-sm text-muted">אין הערות על אימונים או תרגילים בחודשיים האחרונים.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-line border border-line rounded-xl bg-raised">
           {items.map((n, i) => (
