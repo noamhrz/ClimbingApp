@@ -42,6 +42,8 @@ export type Alert =
   | { kind: 'silence'; severity: 'amber'; lastActivity: string; days: number }
   | { kind: 'newTrainee'; severity: 'blue'; firstDate: string }
   | { kind: 'planEnding'; severity: 'blue'; lastDate: string }
+  | { kind: 'noWorkouts'; severity: 'amber'; lastDone: string; days: number }
+  | { kind: 'inactive'; severity: 'amber'; lastActivity: string; days: number }
 
 export interface WellnessMetric {
   key: 'sleep' | 'pain' | 'vitality'
@@ -66,6 +68,8 @@ export const THRESHOLDS = {
   silenceDays: 5,
   planHorizonDays: 7,
   newTraineeDays: 7,
+  noWorkoutsDays: 7,     // a week since the last completed workout
+  inactiveDays: 7,       // a week without any action (no wellness, no completed workout)
   overloadDelta: 0.5,
   overloadMinReports: 3,
 }
@@ -215,6 +219,21 @@ export function dailyAlerts(t: TraineeData, today: string, now: Date): Alert[] {
   const last = lastActivity(t, today)
   if (last && daysBetween(last, today) === THRESHOLDS.silenceDays) {
     alerts.push({ kind: 'silence', severity: 'amber', lastActivity: last, days: THRESHOLDS.silenceDays })
+  }
+
+  // A week since the last completed workout (fires on that day)
+  const lastDone = t.calendar.filter(c => c.completed && c.date < today).map(c => c.date).sort().pop()
+  if (lastDone && daysBetween(lastDone, today) === THRESHOLDS.noWorkoutsDays) {
+    alerts.push({ kind: 'noWorkouts', severity: 'amber', lastDone, days: THRESHOLDS.noWorkoutsDays })
+  }
+
+  // A week without any action in the app: no wellness and no completed workout (fires on that day)
+  const lastAct = lastActivity(t, today)
+  if (lastAct && daysBetween(lastAct, today) === THRESHOLDS.inactiveDays) {
+    alerts.push({ kind: 'inactive', severity: 'amber', lastActivity: lastAct, days: THRESHOLDS.inactiveDays })
+    // "no action at all" already says "no workout": keep one line, not two
+    const i = alerts.findIndex(a => a.kind === 'noWorkouts')
+    if (i >= 0) alerts.splice(i, 1)
   }
 
   // New trainee: a week since the first scheduled workout and nothing completed

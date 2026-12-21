@@ -83,6 +83,18 @@ function alertBlock(t: TraineeAlerts, a: Alert): string {
         lines: [`שבוע מהאימון הראשון שתוכנן (${shortDate(a.firstDate)}) ועוד לא סומן אף אימון כבוצע`],
         link: { href: profile, label: `פתח את ${t.name}` },
       })
+    case 'noWorkouts':
+      return card({
+        stripe: C.warning, name: t.name, badge: 'שבוע בלי אימון', badgeColor: C.warning,
+        lines: [`${a.days} ימים בלי אימון שבוצע · אחרון: יום ${heWeekday(a.lastDone)}, ${shortDate(a.lastDone)}`],
+        link: { href: calendar, label: `פתח את ${t.name}` },
+      })
+    case 'inactive':
+      return card({
+        stripe: C.warning, name: t.name, badge: 'שבוע בלי פעילות', badgeColor: C.warning,
+        lines: [`${a.days} ימים בלי שום פעולה באפליקציה (לא אימון ולא Wellness) · פעילות אחרונה: ${shortDate(a.lastActivity)}`],
+        link: { href: profile, label: `פתח את ${t.name}` },
+      })
     case 'planEnding':
       return card({
         stripe: C.info, name: t.name, badge: 'התכנית נגמרת', badgeColor: C.info,
@@ -97,6 +109,7 @@ const SEV_ORDER: Record<Severity, number> = { red: 0, amber: 1, blue: 2 }
 const KIND_LABEL: Record<Alert['kind'], string> = {
   pain3: 'כאב חזק', wellness: 'Wellness חריג', missed: 'פספוסים', overload: 'סימני עומס',
   silence: 'שקט', newTrainee: 'מתאמן חדש', planEnding: 'התכנית נגמרת',
+  noWorkouts: 'שבוע בלי אימון', inactive: 'שבוע בלי פעילות באפליקציה',
 }
 
 export function renderDailyEmail(today: string, list: TraineeAlerts[]) {
@@ -122,5 +135,23 @@ export function renderDailyEmail(today: string, list: TraineeAlerts[]) {
     ? withAlerts.map(t => `${t.name}: ${t.alerts.map(a => KIND_LABEL[a.kind]).join(', ')}`).join('\n')
     : 'אין התראות היום'
 
-  return { subject, html, text, count }
+  // one line for WhatsApp (template variables can't hold line breaks), worst first
+  const SEV_ICON: Record<Severity, string> = { red: '🔴', amber: '🟠', blue: '🔵' }
+  const short = (a: Alert) =>
+    a.kind === 'missed' ? `${KIND_LABEL.missed} (${a.missedDays} ימים)`
+    : a.kind === 'silence' ? `${KIND_LABEL.silence} (${a.days} ימים)`
+    : a.kind === 'pain3' && a.painArea ? `${KIND_LABEL.pain3} (${a.painArea})`
+    : KIND_LABEL[a.kind]
+  // WhatsApp only for what needs the coach now: pain 3, a week without a workout, a week without the app
+  const WA_KINDS: Alert['kind'][] = ['pain3', 'noWorkouts', 'inactive']
+  const waList = withAlerts.map(t => ({ ...t, alerts: t.alerts.filter(a => WA_KINDS.includes(a.kind)) })).filter(t => t.alerts.length)
+  const waItems = waList.map(t => `${SEV_ICON[worstSeverity(t.alerts)]} ${t.name}: ${t.alerts.map(short).join(', ')}`)
+  let whatsapp = ''
+  for (let i = 0; i < waItems.length; i++) {
+    const next = whatsapp ? `${whatsapp} | ${waItems[i]}` : waItems[i]
+    if (next.length > 700) { whatsapp += ` | ועוד ${waItems.length - i}`; break }
+    whatsapp = next
+  }
+
+  return { subject, html, text, count, whatsapp, whatsappCount: waList.length }
 }
