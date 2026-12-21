@@ -89,10 +89,10 @@ function alertBlock(t: TraineeAlerts, a: Alert): string {
         lines: [`${a.days} ימים בלי אימון שבוצע · אחרון: יום ${heWeekday(a.lastDone)}, ${shortDate(a.lastDone)}`],
         link: { href: calendar, label: `פתח את ${t.name}` },
       })
-    case 'notSeen':
+    case 'inactive':
       return card({
-        stripe: C.warning, name: t.name, badge: 'לא נכנס לאפליקציה', badgeColor: C.warning,
-        lines: [`${a.days} ימים בלי לפתוח את האפליקציה · כניסה אחרונה: ${shortDate(a.lastSeen)}`],
+        stripe: C.warning, name: t.name, badge: 'שבוע בלי פעילות', badgeColor: C.warning,
+        lines: [`${a.days} ימים בלי שום פעולה באפליקציה (לא אימון ולא Wellness) · פעילות אחרונה: ${shortDate(a.lastActivity)}`],
         link: { href: profile, label: `פתח את ${t.name}` },
       })
     case 'planEnding':
@@ -109,7 +109,7 @@ const SEV_ORDER: Record<Severity, number> = { red: 0, amber: 1, blue: 2 }
 const KIND_LABEL: Record<Alert['kind'], string> = {
   pain3: 'כאב חזק', wellness: 'Wellness חריג', missed: 'פספוסים', overload: 'סימני עומס',
   silence: 'שקט', newTrainee: 'מתאמן חדש', planEnding: 'התכנית נגמרת',
-  noWorkouts: 'שבוע בלי אימון', notSeen: 'שבוע בלי כניסה לאפליקציה',
+  noWorkouts: 'שבוע בלי אימון', inactive: 'שבוע בלי פעילות באפליקציה',
 }
 
 export function renderDailyEmail(today: string, list: TraineeAlerts[]) {
@@ -143,7 +143,7 @@ export function renderDailyEmail(today: string, list: TraineeAlerts[]) {
     : a.kind === 'pain3' && a.painArea ? `${KIND_LABEL.pain3} (${a.painArea})`
     : KIND_LABEL[a.kind]
   // WhatsApp only for what needs the coach now: pain 3, a week without a workout, a week without the app
-  const WA_KINDS: Alert['kind'][] = ['pain3', 'noWorkouts', 'notSeen']
+  const WA_KINDS: Alert['kind'][] = ['pain3', 'noWorkouts', 'inactive']
   const waList = withAlerts.map(t => ({ ...t, alerts: t.alerts.filter(a => WA_KINDS.includes(a.kind)) })).filter(t => t.alerts.length)
   const waItems = waList.map(t => `${SEV_ICON[worstSeverity(t.alerts)]} ${t.name}: ${t.alerts.map(short).join(', ')}`)
   let whatsapp = ''

@@ -63,24 +63,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-
-  // "opened the app today" → Users.LastSeenAt (once a day per device), for the coach's
-  // "a week without the app" alert. Fire-and-forget: never blocks or breaks anything.
-  const seenEmail = currentUser?.Email
-  useEffect(() => {
-    if (!seenEmail) return
-    const key = `last-seen:${seenEmail}`
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' })
-    try { if (localStorage.getItem(key) === today) return } catch { /* no storage: ping anyway */ }
-    void (async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (!session?.access_token) return
-        const res = await fetch('/api/seen', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` } })
-        if (res.ok) { try { localStorage.setItem(key, today) } catch { /* ignore */ } }
-      } catch { /* offline: try again next time */ }
-    })()
-  }, [seenEmail])
   const [activeUser, setActiveUser] = useState<User | null>(null)
   const [availableUsers, setAvailableUsers] = useState<User[]>([])
   const [traineeEmails, setTraineeEmails] = useState<Set<string>>(new Set())

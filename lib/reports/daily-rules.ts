@@ -30,7 +30,6 @@ export interface TraineeData {
   name: string
   wellness: WellnessRow[] // any order
   calendar: CalendarRow[] // any order
-  lastSeen?: string | null // Israel date of the last app open, when tracked
 }
 
 export type Severity = 'red' | 'amber' | 'blue'
@@ -44,7 +43,7 @@ export type Alert =
   | { kind: 'newTrainee'; severity: 'blue'; firstDate: string }
   | { kind: 'planEnding'; severity: 'blue'; lastDate: string }
   | { kind: 'noWorkouts'; severity: 'amber'; lastDone: string; days: number }
-  | { kind: 'notSeen'; severity: 'amber'; lastSeen: string; days: number }
+  | { kind: 'inactive'; severity: 'amber'; lastActivity: string; days: number }
 
 export interface WellnessMetric {
   key: 'sleep' | 'pain' | 'vitality'
@@ -70,7 +69,7 @@ export const THRESHOLDS = {
   planHorizonDays: 7,
   newTraineeDays: 7,
   noWorkoutsDays: 7,     // a week since the last completed workout
-  notSeenDays: 7,        // a week without opening the app
+  inactiveDays: 7,       // a week without any action (no wellness, no completed workout)
   overloadDelta: 0.5,
   overloadMinReports: 3,
 }
@@ -228,9 +227,13 @@ export function dailyAlerts(t: TraineeData, today: string, now: Date): Alert[] {
     alerts.push({ kind: 'noWorkouts', severity: 'amber', lastDone, days: THRESHOLDS.noWorkoutsDays })
   }
 
-  // A week without opening the app (fires on that day; needs Users.LastSeenAt)
-  if (t.lastSeen && daysBetween(t.lastSeen, today) === THRESHOLDS.notSeenDays) {
-    alerts.push({ kind: 'notSeen', severity: 'amber', lastSeen: t.lastSeen, days: THRESHOLDS.notSeenDays })
+  // A week without any action in the app: no wellness and no completed workout (fires on that day)
+  const lastAct = lastActivity(t, today)
+  if (lastAct && daysBetween(lastAct, today) === THRESHOLDS.inactiveDays) {
+    alerts.push({ kind: 'inactive', severity: 'amber', lastActivity: lastAct, days: THRESHOLDS.inactiveDays })
+    // "no action at all" already says "no workout": keep one line, not two
+    const i = alerts.findIndex(a => a.kind === 'noWorkouts')
+    if (i >= 0) alerts.splice(i, 1)
   }
 
   // New trainee: a week since the first scheduled workout and nothing completed
