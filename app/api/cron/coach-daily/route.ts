@@ -16,6 +16,7 @@ import { buildDaily, buildMonthly, buildWeekly, previousMonth, ReportKind } from
 import { mailerConfigured, mailerMissing, sendReportEmail } from '@/lib/reports/mailer'
 import { ilDate } from '@/lib/reports/dates'
 import { logReportRun } from '@/lib/reports/runlog'
+import { whatsappCoaches } from '@/lib/coach-whatsapp'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -76,6 +77,14 @@ export async function GET(request: NextRequest) {
         if (!force && k !== 'monthly' && !e.count) { results[k] = { sent: false, reason: 'nothing to report' }; continue }
         await sendReportEmail(e.subject, e.html, e.text)
         results[k] = { sent: true, count: e.count }
+        // daily alerts also go to the coach's WhatsApp (a failure there doesn't fail the email)
+        if (k === 'daily' && e.whatsappCount && e.whatsapp) {
+          try {
+            results.dailyWhatsApp = await whatsappCoaches(db, e.whatsappCount === 1 ? 'מתאמן אחד צריך התייחסות' : `${e.whatsappCount} מתאמנים צריכים התייחסות`, e.whatsapp, 'פרטים מלאים במייל')
+          } catch (err) {
+            results.dailyWhatsApp = { error: err instanceof Error ? err.message : String(err) }
+          }
+        }
       } catch (err) {
         failed = true
         console.error(`coach report ${k} failed:`, err)

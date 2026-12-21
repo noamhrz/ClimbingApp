@@ -11,7 +11,7 @@ import { buildMonthlyReport, MonthlyReport } from './monthly-data'
 import { renderMonthlyEmail } from './monthly-email'
 
 export type ReportKind = 'daily' | 'weekly' | 'monthly'
-export interface ReportEmail { subject: string; html: string; text: string; count: number }
+export interface ReportEmail { subject: string; html: string; text: string; count: number; whatsapp?: string; whatsappCount?: number }
 
 const HE_MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
 
