@@ -11,18 +11,25 @@ export function getSupabaseAdmin(): SupabaseClient {
 export interface Trainee {
   email: string
   name: string
+  /** Israel date the trainee last opened the app (Users.LastSeenAt), when known */
+  lastSeen?: string | null
 }
 
 /** All active trainees: role 'user', plus admins (the head coach trains too). Inactive excluded. */
 export async function loadTrainees(db: SupabaseClient): Promise<Trainee[]> {
-  const { data, error } = await db
-    .from('Users')
-    .select('Email, Name, Role, Status, IsActive')
-    .in('Role', ['user', 'admin'])
+  // LastSeenAt may not exist yet (migration not run): fall back to the query without it
+  type Row = { Email: string; Name: string | null; Role: string; Status: string | null; IsActive: boolean | null; LastSeenAt?: string | null }
+  let res: { data: Row[] | null; error: unknown } = await db.from('Users').select('Email, Name, Role, Status, IsActive, LastSeenAt').in('Role', ['user', 'admin'])
+  if (res.error) res = await db.from('Users').select('Email, Name, Role, Status, IsActive').in('Role', ['user', 'admin'])
+  const { data, error } = res
   if (error) throw error
   return (data ?? [])
     .filter(u => u.IsActive !== false && String(u.Status ?? '').toLowerCase() !== 'inactive')
-    .map(u => ({ email: u.Email as string, name: (u.Name as string) || (u.Email as string) }))
+    .map(u => ({
+      email: u.Email as string,
+      name: (u.Name as string) || (u.Email as string),
+      lastSeen: u.LastSeenAt ? ilDateOfTimestamp(u.LastSeenAt) : null,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'he'))
 }
 
@@ -70,6 +77,7 @@ export async function loadDailyData(db: SupabaseClient, trainees: Trainee[], tod
     return {
       email: t.email,
       name: t.name,
+      lastSeen: t.lastSeen ?? null,
       wellness: (wellnessRes.data ?? [])
         .filter(w => w.Email === t.email)
         .map(w => ({
