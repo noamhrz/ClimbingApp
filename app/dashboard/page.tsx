@@ -8,6 +8,7 @@ import TimeRangeSelector from '@/components/dashboard/TimeRangeSelector'
 import StatsCards from '@/components/dashboard/StatsCards'
 import WellnessChart from '@/components/dashboard/WellnessChart'
 import WellnessNotes from '@/components/dashboard/WellnessNotes'
+import TrainingNotes from '@/components/dashboard/TrainingNotes'
 import DataExport from '@/components/dashboard/DataExport'
 import ClimbingVolumeChart from '@/components/dashboard/ClimbingVolumeChart'
 import { formatGradeAverage, gradeAverage, gradeScale, GradedClimb, GradeScale, GradeType } from '@/lib/grade-average'
@@ -413,6 +414,7 @@ export default function DashboardPage() {
           </div>
           <WellnessChart data={wellnessData} />
           {userToShow?.Email && <WellnessNotes email={userToShow.Email} />}
+          {userToShow?.Email && <TrainingNotes email={userToShow.Email} />}
         </div>
 
         <div className="bg-surface rounded-xl border p-6">
