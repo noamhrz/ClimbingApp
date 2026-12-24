@@ -19,7 +19,8 @@ import { generateTempId, getGradeDisplay } from '@/lib/climbing-helpers'
 import moment from 'moment-timezone'
 import { logTimeOf, logTimeNow } from '@/lib/log-time'
 import { useFormDraft } from '@/lib/useFormDraft'
-import { LuCircleCheck, LuLightbulb, LuLoaderCircle, LuMapPin } from 'react-icons/lu'
+import { LuCircleCheck, LuLightbulb, LuLoaderCircle, LuMapPin, LuPlus } from 'react-icons/lu'
+import ExercisePicker, { type PickedExercise } from '@/components/workout-flow/ExercisePicker'
 
 export default function CalendarEditClient() {
   const { activeUser, loading: authLoading } = useAuth()
@@ -31,6 +32,7 @@ export default function CalendarEditClient() {
   const [calendarRow, setCalendarRow] = useState<any>(null)
   const [workout, setWorkout] = useState<any>(null)
   const [exerciseForms, setExerciseForms] = useState<any[]>([])
+  const [showPicker, setShowPicker] = useState(false)
   
   // Climbing state
   const [routes, setRoutes] = useState<ClimbingRoute[]>([])
@@ -547,7 +549,26 @@ export default function CalendarEditClient() {
   }
 
   const containExercise = workout?.containExercise === true || workout?.containExercise === 'true'
-  const flowExercises = containExercise ? exerciseForms : []
+  // exercises added here (below) count even in a workout that had none
+  const flowExercises = containExercise || exerciseForms.length > 0 ? exerciseForms : []
+
+  // add exercises to a workout already done (forgot one, did an extra): they open one after another
+  const addExercises = (picked: PickedExercise[]) => {
+    setShowPicker(false)
+    if (!picked.length) return
+    const entries = picked.map(x => ({
+      ExerciseID: x.ExerciseID, Name: x.Name, Description: x.Description, IsSingleHand: x.IsSingleHand,
+      isDuration: x.isDuration, ImageURL: x.ImageURL, VideoURL: x.VideoURL,
+      Block: 1, Sets: null, Reps: null, Duration: null, Rest: null,
+      RepsDone: null, DurationSec: null, WeightKG: null, RPE: null, Notes: '', Completed: false,
+      ...(x.IsSingleHand ? { RepsDoneLeft: null, DurationSecLeft: null, WeightKGLeft: null, RPELeft: null, NotesLeft: '', CompletedLeft: false } : {}),
+      MoreSets: [],
+    }))
+    const at = flowExercises.length
+    setExerciseForms(prev => withOccurrence([...prev, ...entries]))
+    setBackToSummary(false)
+    setStep(at)
+  }
   const climbIndex = flowExercises.length
   const missingLocation = !!(containsClimbing && routes.length > 0 && !selectedLocation)
   const steps: FlowStep[] = flowExercises.map((ex, k) => ({
@@ -586,6 +607,16 @@ export default function CalendarEditClient() {
   steps.push({
     key: 'summary', label: 'סיכום', state: 'neutral',
     content: (
+      <>
+      <div className="px-4 pt-4">
+        <button
+          type="button"
+          onClick={() => setShowPicker(true)}
+          className="w-full min-h-12 rounded-xl border border-dashed border-accent/60 text-accent font-bold inline-flex items-center justify-center gap-2 hover:bg-accent/10"
+        >
+          <LuPlus aria-hidden className="w-5 h-5" />הוספת תרגיל
+        </button>
+      </div>
       <SummaryStep
         rows={flowExercises.map((ex, k) => ({
           key: `${ex.ExerciseID}-${k}`, title: ex.Name, text: exerciseSummary(ex),
@@ -611,6 +642,7 @@ export default function CalendarEditClient() {
           onMinutes: setActualMinutes,
         }}
       />
+      </>
     ),
   })
   const stepIndex = Math.min(step, lastStep)
@@ -622,8 +654,18 @@ export default function CalendarEditClient() {
     : cur.key === 'climb' ? 'עריכת טיפוס'
     : `עריכת תרגיל ${stepIndex + 1} מתוך ${flowExercises.length}`
 
+  const pickerEmail = calendarRow?.Email || activeEmail
   return (
     <>
+      {showPicker && pickerEmail && (
+        <ExercisePicker
+          email={pickerEmail}
+          title="הוספת תרגיל לאימון"
+          actionLabel={n => `הוסף ${n === 1 ? 'תרגיל' : `${n} תרגילים`}`}
+          onCancel={() => setShowPicker(false)}
+          onDone={addExercises}
+        />
+      )}
       <WorkoutFlow
         title={workout.Name}
         steps={steps}
