@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { addDays, ilDate, ilDateOfTimestamp } from '@/lib/reports/dates'
 import { normalizePhone } from '@/lib/phone'
 import { runTaskReminders } from '@/lib/task-reminders'
+import { eventWorkoutIds } from '@/lib/special-event'
 
 const TEMPLATES = {
   daily_summary: 'HX3b64f105081994e959eda262b7f9f5c4',
@@ -96,7 +97,9 @@ export async function GET(request: NextRequest) {
   }
   const todaysEntries = (calendarRows ?? []).filter(e => ilDateOfTimestamp(String(e.StartTime)) === today)
 
-  const calendarEntries = todaysEntries
+  // a special event (competition, trip) is not a workout to remind about
+  const events = new Set(await eventWorkoutIds(supabase))
+  const calendarEntries = todaysEntries.filter(e => !events.has(e.WorkoutID))
   if (calendarEntries.length === 0) {
     return NextResponse.json({ message: 'No workouts scheduled today', tasks })
   }
