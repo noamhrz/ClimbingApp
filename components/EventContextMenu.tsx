@@ -16,6 +16,9 @@ interface EventContextMenuProps {
   onClose: () => void
   onMarkCompleted?: () => void
   eventTitle: string
+  /** a special event (competition, trip): no start / mark-done, shows its description */
+  isEvent?: boolean
+  eventDescription?: string | null
   isCompleted: boolean
   eventDate?: Date | string // ✨ NEW: Event date
 }
@@ -29,6 +32,8 @@ export default function EventContextMenu({
   onClose,
   onMarkCompleted,
   eventTitle,
+  isEvent,
+  eventDescription,
   isCompleted,
   eventDate
 }: EventContextMenuProps) {
@@ -95,12 +100,15 @@ export default function EventContextMenu({
                 <LuTriangleAlert aria-hidden className="w-4 h-4 shrink-0" />אין מידע על תאריך
               </p>
             )}
+            {isEvent && eventDescription?.trim() && (
+              <p className="mt-3 text-sm text-fg-2 text-right whitespace-pre-wrap break-words leading-relaxed">{eventDescription}</p>
+            )}
           </div>
 
           {/* Menu Items */}
           <div className="p-3 space-y-2">
             {/* Start/View Button */}
-            <button
+            {!isEvent && <button
               onClick={() => {
                 onClose()
                 onStartNow()
@@ -112,7 +120,7 @@ export default function EventContextMenu({
  }`}
             >
               {isCompleted ? <><LuEye aria-hidden className="w-4 h-4 shrink-0" />צפה באימון</> : <><LuPlay aria-hidden className="w-4 h-4 shrink-0" />התחל אימון</>}
-            </button>
+            </button>}
 
             {/* Edit Date Button */}
             <button
@@ -133,11 +141,11 @@ export default function EventContextMenu({
               }}
               className="w-full min-h-12 inline-flex items-center justify-center gap-2 py-3 px-4 bg-danger/15 hover:bg-danger/25 rounded-xl font-medium text-danger transition-all active:scale-95"
             >
-              <LuTrash2 aria-hidden className="w-4 h-4 shrink-0" />מחק אימון
+              <LuTrash2 aria-hidden className="w-4 h-4 shrink-0" />{isEvent ? 'מחק אירוע' : 'מחק אימון'}
             </button>
 
             {/* Mark Completed from Previous Workout Button */}
-            {!isCompleted && onMarkCompleted && (
+            {!isCompleted && !isEvent && onMarkCompleted && (
               <button
                 onClick={() => {
                   onClose()

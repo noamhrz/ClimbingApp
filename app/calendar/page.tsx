@@ -13,6 +13,7 @@ import { logTimeOfDate } from '@/lib/log-time'
 import { useRouter } from 'next/navigation'
 import EventComponent from '@/components/EventComponent'
 import { FREE_SESSION_CATEGORY } from '@/lib/free-session'
+import { EVENT_CATEGORY, eventTitle } from '@/lib/special-event'
 import AddWorkoutModal from '@/components/AddWorkoutModal'
 import ScheduleSheet from '@/components/coach/ScheduleSheet'
 import EventContextMenu from '@/components/EventContextMenu'
@@ -50,6 +51,8 @@ interface CalendarEvent {
   EstimatedTotalTime?: number | null
   CoachNote?: string
   free?: boolean
+  special?: boolean
+  EventDescription?: string | null
   bonus?: boolean
   ActualMinutes?: number | null   // done: the time the trainee reported
   AvgMinutes?: number | null      // not done yet: average actual time of this workout (last 5, needs 3+)
@@ -192,7 +195,7 @@ export default function CalendarPage() {
 
     const { data, error } = await supabase
       .from('Calendar')
-      .select('CalendarID, WorkoutID, StartTime, EndTime, Completed, Deloading, DeloadingPercentage, Order, ActualMinutes, Bonus')
+      .select('*')
       .eq('Email', activeEmail)
       .gte('StartTime', from)
       .lte('StartTime', to)
@@ -272,7 +275,9 @@ export default function CalendarPage() {
 
       return {
         id: item.CalendarID,
-        title: workoutMap[item.WorkoutID] || `Workout #${item.WorkoutID}`,
+        title: workoutDetailsMap[item.WorkoutID]?.Category === EVENT_CATEGORY
+          ? eventTitle(item.EventName)
+          : workoutMap[item.WorkoutID] || `Workout #${item.WorkoutID}`,
         start: startDate,
         end: endDate,
         completed: item.Completed,
@@ -285,6 +290,8 @@ export default function CalendarPage() {
         EstimatedTotalTime: getDisplayTime(item.WorkoutID),
         CoachNote: noteMap[item.WorkoutID] || '',
         free: workoutDetailsMap[item.WorkoutID]?.Category === FREE_SESSION_CATEGORY,
+        special: workoutDetailsMap[item.WorkoutID]?.Category === EVENT_CATEGORY,
+        EventDescription: item.EventDescription ?? null,
         bonus: !!item.Bonus,
         ActualMinutes: item.Completed && item.ActualMinutes ? item.ActualMinutes : null,
         AvgMinutes: !item.Completed ? avgMap[item.WorkoutID] ?? null : null,
@@ -619,6 +626,7 @@ export default function CalendarPage() {
   }
 
   const handleStartWorkout = (event: CalendarEvent) => {
+    if (event.special) return   // an event is not a workout: nothing to start
     if (event.completed) {
       router.push(`/calendar-edit/${event.id}`)
     } else {
@@ -971,6 +979,8 @@ export default function CalendarPage() {
             onMarkCompleted={handleMarkCompletedWithPrevious}
             onClose={() => setShowContextMenu(false)}
             eventTitle={selectedEvent.title}
+            isEvent={!!selectedEvent.special}
+            eventDescription={selectedEvent.EventDescription}
             isCompleted={selectedEvent.completed}
             eventDate={selectedEvent.start}
           />
@@ -1070,7 +1080,7 @@ export default function CalendarPage() {
               pendingIds={new Set(pendingChanges.keys())}
               isDesktop={!isMobile}
               onStartDay={evs => {
-                const href = startDayHref(evs.map(e => ({ calendarId: Number(e.id), workoutId: e.WorkoutID })))
+                const href = startDayHref(evs.filter(e => !e.special).map(e => ({ calendarId: Number(e.id), workoutId: e.WorkoutID })))
                 router.push(viewingOther ? `${href}&email=${encodeURIComponent(activeEmail!)}` : href)
               }}
               onStartNow={() => setStartNowOpen(true)}

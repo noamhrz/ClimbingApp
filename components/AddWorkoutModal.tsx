@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '@/lib/supabaseClient'
 import moment from 'moment-timezone'
-import { LuCalendarDays, LuClipboardList, LuPin, LuPlus, LuSparkles, LuTrash2 } from 'react-icons/lu'
+import { LuCalendarDays, LuClipboardList, LuPin, LuPlus, LuSparkles, LuTrash2, LuTrophy, LuX } from 'react-icons/lu'
+import { getEventWorkoutId } from '@/lib/special-event-client'
 
 interface Workout {
   id: number
@@ -40,6 +41,13 @@ export default function AddWorkoutModal({
   const dragOrderRef = useRef<{id: number, name: string}[]>([])
   // workoutId → calendarId for entries already saved on this day
   const [existingCalendarMap, setExistingCalendarMap] = useState<Map<number, number>>(new Map())
+  // a special event (competition, trip...) to mark on this day: its own name and description
+  const [eventWorkoutId, setEventWorkoutId] = useState<number | null>(null)
+  const [eventOpen, setEventOpen] = useState(false)
+  const [eventName, setEventName] = useState('')
+  const [eventDesc, setEventDesc] = useState('')
+  const hasEvent = eventOpen && eventName.trim().length > 0
+  useEffect(() => { if (isOpen) getEventWorkoutId().then(setEventWorkoutId) }, [isOpen])
 
   const loadExistingForDate = async (dateStr: string) => {
     if (!dateStr || !email) return
@@ -69,6 +77,8 @@ export default function AddWorkoutModal({
       const ordered: { id: number; name: string }[] = []
 
       for (const row of data) {
+        const evId = await getEventWorkoutId()
+        if (evId != null && row.WorkoutID === evId) continue
         calMap.set(row.WorkoutID, row.CalendarID)
         ids.push(row.WorkoutID)
         const workout = availableWorkouts.find(w => w.id === row.WorkoutID)
@@ -91,6 +101,7 @@ export default function AddWorkoutModal({
       setSelectedDate(dateStr)
       setSelectedTime('morning')
       setDraggedId(null)
+      setEventOpen(false); setEventName(''); setEventDesc('')
       loadExistingForDate(dateStr)
     }
   }, [isOpen, initialDate])
@@ -147,8 +158,8 @@ export default function AddWorkoutModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!selectedDate || selectedWorkoutIds.length === 0) {
-      alert('אנא בחר תאריך ולפחות אימון אחד')
+    if (!selectedDate || (selectedWorkoutIds.length === 0 && !hasEvent)) {
+      alert('אנא בחר תאריך ולפחות אימון אחד או אירוע')
       return
     }
 
@@ -237,6 +248,22 @@ export default function AddWorkoutModal({
             .eq('CalendarID', upd.calendarId)
             .then()
         )
+      }
+
+      if (hasEvent && eventWorkoutId != null) {
+        const startTime = baseDate.clone().hour(hour).minute(orderedWorkouts.length).second(0).toDate()
+        inserts.push({
+          Email: email,
+          WorkoutID: eventWorkoutId,
+          StartTime: startTime,
+          EndTime: startTime,
+          Completed: false,
+          Deloading: false,
+          Color: '#D9609A',
+          Order: orderedWorkouts.length + 1,
+          EventName: eventName.trim(),
+          EventDescription: eventDesc.trim() || null,
+        })
       }
 
       if (inserts.length > 0) {
@@ -377,6 +404,32 @@ export default function AddWorkoutModal({
                     </div>
                   </div>
 
+                  {/* Special event (competition, trip...) */}
+                  {eventWorkoutId != null && (eventOpen ? (
+                    <div className="rounded-xl border-2 border-event/60 bg-event/10 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-event inline-flex items-center gap-1.5">
+                          <LuTrophy aria-hidden className="w-4 h-4" />אירוע מיוחד
+                        </span>
+                        <button type="button" onClick={() => { setEventOpen(false); setEventName(''); setEventDesc('') }}
+                          aria-label="בלי אירוע" className="p-1 rounded-md text-muted hover:text-fg">
+                          <LuX aria-hidden className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <input value={eventName} onChange={e => setEventName(e.target.value)} autoFocus maxLength={80}
+                        placeholder="שם האירוע, למשל: תחרות בולדר בירושלים"
+                        className="w-full px-3 py-2.5 border border-line rounded-lg bg-surface text-fg" />
+                      <textarea value={eventDesc} onChange={e => setEventDesc(e.target.value)} rows={2} maxLength={500}
+                        placeholder="תיאור (לא חובה): מיקום, שעה, מטרות..."
+                        className="w-full px-3 py-2 border border-line rounded-lg bg-surface text-fg text-sm resize-y" />
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => setEventOpen(true)}
+                      className="w-full py-3 rounded-xl border-2 border-dashed border-event/60 text-event font-semibold inline-flex items-center justify-center gap-2 hover:bg-event/10 transition-colors">
+                      <LuTrophy aria-hidden className="w-4 h-4" />סימון אירוע מיוחד (תחרות, טריפ...)
+                    </button>
+                  ))}
+
                   {/* Step 3: Multi-Workout Selector */}
                   <div>
                     <label className="block text-sm font-semibold text-fg-2 mb-2">
@@ -500,14 +553,14 @@ export default function AddWorkoutModal({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || selectedWorkoutIds.length === 0}
+                    disabled={isSubmitting || (selectedWorkoutIds.length === 0 && !hasEvent) || (eventOpen && !eventName.trim())}
                     className="flex-1 px-6 py-3 bg-accent text-on-accent font-semibold rounded-lg hover:bg-accent-hover transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting
                       ? 'שומר...'
                       : selectedWorkoutIds.length > 1
-                        ? `שמור ${selectedWorkoutIds.length} אימונים`
-                        : 'שמור'
+                        ? `שמור ${selectedWorkoutIds.length} אימונים${hasEvent ? ' + אירוע' : ''}`
+                        : selectedWorkoutIds.length === 0 && hasEvent ? 'שמור אירוע' : 'שמור'
                     }
                   </button>
                 </div>

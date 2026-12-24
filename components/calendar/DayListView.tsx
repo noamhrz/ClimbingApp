@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import moment from 'moment-timezone'
 import { FREE_SESSION_COLOR } from '@/lib/free-session'
+import { EVENT_COLOR } from '@/lib/special-event'
 import {
   DndContext,
   closestCenter,
@@ -35,6 +36,8 @@ interface CalendarEvent {
   EstimatedTotalTime?: number | null
   CoachNote?: string
   free?: boolean
+  special?: boolean
+  EventDescription?: string | null
   bonus?: boolean
   ActualMinutes?: number | null
   AvgMinutes?: number | null
@@ -115,6 +118,7 @@ function fmtMinutes(m: number): string {
 }
 
 export function getEventColor(event: CalendarEvent): string {
+  if (event.special) return EVENT_COLOR
   if (event.free) return FREE_SESSION_COLOR
   if (event.bonus) return '#E3B341'
   if (event.completed) return '#5FB37A'
@@ -135,8 +139,12 @@ function EventCardBody({ event, index }: { event: CalendarEvent; index: number }
       </div>
       <div className="space-y-3 pr-4">
         <h3 className="text-xl font-bold text-fg">{event.bonus && <span className="text-warning">⭐ </span>}{event.title}</h3>
-        <TimeInfo event={event} />
-        <div className="flex gap-2 flex-wrap">
+        {event.special ? (
+          event.EventDescription?.trim() && <p className="text-sm text-fg-2 whitespace-pre-wrap break-words line-clamp-4">{event.EventDescription}</p>
+        ) : <TimeInfo event={event} />}
+        {event.special ? (
+          <span className="inline-flex items-center gap-2 px-4 py-2 bg-event/15 text-event rounded-lg text-sm font-bold">🏆 אירוע</span>
+        ) : <div className="flex gap-2 flex-wrap">
           {event.completed && (
             <span className="inline-flex items-center gap-2 px-4 py-2 bg-success/15 text-success rounded-lg text-sm font-bold">
               <LuCircleCheck aria-hidden className="w-5 h-5 shrink-0" /><span>הושלם</span>
@@ -157,7 +165,7 @@ function EventCardBody({ event, index }: { event: CalendarEvent; index: number }
               <LuHourglass aria-hidden className="w-5 h-5 shrink-0" /><span>{isTodayDate(event.start) ? 'מחכה לך היום' : 'ממתין'}</span>
             </span>
           )}
-        </div>
+        </div>}
         {event.CoachNote && (
           <div className="p-3 bg-warning/10 border border-warning/40 rounded-lg">
             <p className="text-xs font-semibold text-warning mb-1 flex items-center gap-1.5">
@@ -210,11 +218,11 @@ function SortableEventCard({
 
       <EventCardBody event={event} index={index} />
 
-      <div className="absolute top-4 left-10 opacity-0 group-hover:opacity-100 transition-opacity">
+      {!event.special && <div className="absolute top-4 left-10 opacity-0 group-hover:opacity-100 transition-opacity">
         <div className="px-3 py-1 bg-accent text-on-accent rounded-lg text-xs font-medium">
           לחץ להתחלה
         </div>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -232,6 +240,8 @@ export default function DayListView({
   onStartNow,
 }: Props) {
   const [sortedEvents, setSortedEvents] = useState<CalendarEvent[]>([])
+  // the day's workouts, without special events (an event is not a workout to do or miss)
+  const dayWorkouts = sortedEvents.filter(e => !e.special)
 
   useEffect(() => {
     const selectedDate = moment(date).format('YYYY-MM-DD')
@@ -396,10 +406,10 @@ export default function DayListView({
           <div className="inline-flex items-center gap-3 flex-wrap justify-center">
             <span className="inline-flex items-center gap-2 px-4 py-2 bg-surface text-fg-2 rounded-full text-sm font-medium">
               <LuList aria-hidden className="w-4 h-4 shrink-0" />
-              <span>{sortedEvents.length} אימונים</span>
+              <span>{dayWorkouts.length} אימונים</span>
             </span>
-            {sortedEvents.some(e => shownMinutes(e) != null) && (() => {
-              const totalMinutes = sortedEvents.reduce((sum, e) => sum + (shownMinutes(e) ?? 0), 0)
+            {dayWorkouts.some(e => shownMinutes(e) != null) && (() => {
+              const totalMinutes = dayWorkouts.reduce((sum, e) => sum + (shownMinutes(e) ?? 0), 0)
               const label = `כ-${fmtMinutes(totalMinutes)}`
               return (
                 <span className="inline-flex items-center gap-2 px-4 py-2 bg-info/10 text-info rounded-full text-sm font-medium">
@@ -408,22 +418,22 @@ export default function DayListView({
                 </span>
               )
             })()}
-            {sortedEvents.filter(e => e.completed).length > 0 && (
+            {dayWorkouts.filter(e => e.completed).length > 0 && (
               <span className="inline-flex items-center gap-2 px-4 py-2 bg-success/15 text-success rounded-full text-sm font-medium">
                 <LuCircleCheck aria-hidden className="w-4 h-4 shrink-0" />
-                <span>{sortedEvents.filter(e => e.completed).length} הושלמו</span>
+                <span>{dayWorkouts.filter(e => e.completed).length} הושלמו</span>
               </span>
             )}
-            {sortedEvents.filter(e => !e.completed && isPastEvent(e)).length > 0 && (
+            {dayWorkouts.filter(e => !e.completed && isPastEvent(e)).length > 0 && (
               <span className="inline-flex items-center gap-2 px-4 py-2 bg-danger/15 text-danger rounded-full text-sm font-medium">
                 <LuCircleX aria-hidden className="w-4 h-4 shrink-0" />
-                <span>{sortedEvents.filter(e => !e.completed && isPastEvent(e)).length} פספסו</span>
+                <span>{dayWorkouts.filter(e => !e.completed && isPastEvent(e)).length} פספסו</span>
               </span>
             )}
-            {sortedEvents.filter(e => !e.completed && !isPastEvent(e)).length > 0 && (
+            {dayWorkouts.filter(e => !e.completed && !isPastEvent(e)).length > 0 && (
               <span className="inline-flex items-center gap-2 px-4 py-2 bg-accent/15 text-accent rounded-full text-sm font-medium">
                 <LuHourglass aria-hidden className="w-4 h-4 shrink-0" />
-                <span>{sortedEvents.filter(e => !e.completed && !isPastEvent(e)).length} {isToday ? 'מחכים לך היום' : 'ממתינים'}</span>
+                <span>{dayWorkouts.filter(e => !e.completed && !isPastEvent(e)).length} {isToday ? 'מחכים לך היום' : 'ממתינים'}</span>
               </span>
             )}
           </div>
@@ -438,15 +448,15 @@ export default function DayListView({
 
       {/* Events List */}
       <div className="p-6">
-        {isToday && onStartDay && sortedEvents.filter(e => !e.completed).length >= 2 && (
+        {isToday && onStartDay && sortedEvents.filter(e => !e.completed && !e.special).length >= 2 && (
           <div className="max-w-3xl mx-auto mb-4">
             <button
               type="button"
-              onClick={() => onStartDay(sortedEvents.filter(e => !e.completed))}
+              onClick={() => onStartDay(sortedEvents.filter(e => !e.completed && !e.special))}
               className="w-full min-h-14 rounded-2xl bg-accent text-on-accent text-lg font-extrabold inline-flex items-center justify-center gap-2 hover:bg-accent-hover"
             >
               <LuPlay aria-hidden className="w-5 h-5" />
-              כל אימוני היום ברצף ({sortedEvents.filter(e => !e.completed).length})
+              כל אימוני היום ברצף ({sortedEvents.filter(e => !e.completed && !e.special).length})
             </button>
             <p className="text-xs text-muted text-center mt-1.5">אחד אחרי השני לפי הסדר. כל אימון נשמר כשמסיימים אותו.</p>
           </div>
@@ -497,51 +507,12 @@ export default function DayListView({
                   className={`group relative bg-surface rounded-xl p-6 transition-all cursor-pointer border-r-8 active:bg-surface hover:translate-x-[-4px] ${isPending ? 'border-dashed opacity-80' : ''}`}
                   style={{ borderRightColor: color }}
                 >
-                  <div
-                    className="absolute -top-3 -right-3 w-10 h-10 rounded-full flex items-center justify-center text-on-accent font-bold text-lg shadow-lg"
-                    style={{ backgroundColor: color }}
-                  >
-                    {index + 1}
-                  </div>
-                  <div className="space-y-3 pr-4">
-                    <h3 className="text-xl font-bold text-fg">{event.bonus && <span className="text-warning">⭐ </span>}{event.title}</h3>
-                    <TimeInfo event={event} />
-                    <div className="flex gap-2 flex-wrap">
-                      {event.completed && (
-                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-success/15 text-success rounded-lg text-sm font-bold">
-                          <LuCircleCheck aria-hidden className="w-5 h-5 shrink-0" /><span>הושלם</span>
-                        </span>
-                      )}
-                      {event.Deloading && !event.completed && (
-                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-info/10 text-info rounded-lg text-sm font-bold">
-                          <LuBatteryLow aria-hidden className="w-5 h-5 shrink-0" /><span>דילודינג {event.DeloadingPercentage}%</span>
-                        </span>
-                      )}
-                      {!event.completed && !event.Deloading && isPastEvent(event) && (
-                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-danger/15 text-danger rounded-lg text-sm font-bold">
-                          <LuCircleX aria-hidden className="w-5 h-5 shrink-0" /><span>פספס</span>
-                        </span>
-                      )}
-                      {!event.completed && !event.Deloading && !isPastEvent(event) && (
-                        <span className="inline-flex items-center gap-2 px-4 py-2 bg-accent/15 text-accent rounded-lg text-sm font-bold">
-                          <LuHourglass aria-hidden className="w-5 h-5 shrink-0" /><span>{isTodayDate(event.start) ? 'מחכה לך היום' : 'ממתין'}</span>
-                        </span>
-                      )}
-                    </div>
-                    {event.CoachNote && (
-                      <div className="p-3 bg-warning/10 border border-warning/40 rounded-lg">
-                        <p className="text-xs font-semibold text-warning mb-1 flex items-center gap-1.5">
-                          <LuMessageSquare aria-hidden className="w-3.5 h-3.5" />הערת המאמן:
-                        </p>
-                        <p className="text-sm text-fg-2 whitespace-pre-wrap line-clamp-4">{event.CoachNote}</p>
-                      </div>
-                    )}
-                  </div>
-                  <div className="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <EventCardBody event={event} index={index} />
+                  {!event.special && <div className="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-opacity">
                     <div className="px-3 py-1 bg-accent text-on-accent rounded-lg text-xs font-medium">
                       לחץ להתחלה
                     </div>
-                  </div>
+                  </div>}
                 </div>
               )
             })}
@@ -563,30 +534,30 @@ export default function DayListView({
       </div>
 
       {/* Summary Footer */}
-      {sortedEvents.length > 0 && (
+      {dayWorkouts.length > 0 && (
         <div className="border-t p-6 bg-surface">
           <div className="max-w-3xl mx-auto">
             <h3 className="text-lg font-bold text-fg-2 mb-4 text-center">סיכום היום</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="text-center p-4 bg-surface rounded-lg ">
-                <div className="text-3xl font-bold text-fg-2 mb-1">{sortedEvents.length}</div>
+                <div className="text-3xl font-bold text-fg-2 mb-1">{dayWorkouts.length}</div>
                 <div className="text-sm text-fg-3">סה"כ</div>
               </div>
               <div className="text-center p-4 bg-surface rounded-lg ">
                 <div className="text-3xl font-bold text-success mb-1">
-                  {sortedEvents.filter(e => e.completed).length}
+                  {dayWorkouts.filter(e => e.completed).length}
                 </div>
                 <div className="text-sm text-fg-3">הושלמו</div>
               </div>
               <div className="text-center p-4 bg-surface rounded-lg ">
                 <div className="text-3xl font-bold text-danger mb-1">
-                  {sortedEvents.filter(e => !e.completed && isPastEvent(e)).length}
+                  {dayWorkouts.filter(e => !e.completed && isPastEvent(e)).length}
                 </div>
                 <div className="text-sm text-fg-3">פספסו</div>
               </div>
               <div className="text-center p-4 bg-surface rounded-lg ">
                 <div className="text-3xl font-bold text-accent mb-1">
-                  {sortedEvents.filter(e => !e.completed && !isPastEvent(e)).length}
+                  {dayWorkouts.filter(e => !e.completed && !isPastEvent(e)).length}
                 </div>
                 <div className="text-sm text-fg-3">{isToday ? 'מחכים לך היום' : 'ממתינים'}</div>
               </div>
