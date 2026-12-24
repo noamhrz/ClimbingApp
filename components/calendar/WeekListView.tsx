@@ -20,6 +20,7 @@ interface CalendarEvent {
   EstimatedTotalTime?: number | null
   ActualMinutes?: number | null
   free?: boolean
+  special?: boolean
   bonus?: boolean
 }
 
@@ -48,7 +49,7 @@ export default function WeekListView({ events, date, isDesktop, onEventClick, on
       .sort((a, b) => (a.Order ?? 999) - (b.Order ?? 999) || a.start.getTime() - b.start.getTime()),
   )
   const weekEvents = byDay.flat()
-  const main = weekEvents.filter(e => !e.bonus && !e.free)
+  const main = weekEvents.filter(e => !e.bonus && !e.free && !e.special)
   const done = main.filter(e => e.completed).length
   const extra = weekEvents.filter(e => (e.bonus || e.free) && e.completed).length
   const minutes = weekEvents.reduce((s, e) => s + (e.completed ? (e.ActualMinutes ?? e.EstimatedTotalTime ?? 0) : 0), 0)

@@ -5,6 +5,7 @@
 
 import { useRef } from 'react'
 import { FREE_SESSION_COLOR } from '@/lib/free-session'
+import { EVENT_COLOR } from '@/lib/special-event'
 
 interface CalendarEvent {
   id: number
@@ -14,6 +15,7 @@ interface CalendarEvent {
   completed: boolean
   color: string
   free?: boolean
+  special?: boolean
   bonus?: boolean
   WorkoutID: number
   Deloading?: boolean
@@ -64,6 +66,7 @@ export default function EventComponent({
   }
 
   const getEventColor = () => {
+    if (event.special) return EVENT_COLOR
     if (event.free) return FREE_SESSION_COLOR
     if (event.bonus) return '#E3B341' // bonus workout: gold
     if (event.Deloading) {

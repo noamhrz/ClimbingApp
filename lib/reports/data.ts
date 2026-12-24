@@ -3,6 +3,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { addDays, ilDateOfTimestamp, parseDbTimestamp } from './dates'
 import type { TraineeData } from './daily-rules'
+import { eventWorkoutIds } from '@/lib/special-event'
 
 export function getSupabaseAdmin(): SupabaseClient {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
@@ -38,13 +39,14 @@ export async function loadDailyData(db: SupabaseClient, trainees: Trainee[], tod
   const to = addDays(today, 22)
 
   const historyBefore = addDays(today, -8)
+  const events = new Set(await eventWorkoutIds(db))   // a competition / trip is not a workout to miss
   const [wellnessRes, calendarRes, ...historyCounts] = await Promise.all([
     db.from('WellnessLog')
       .select('Email, Date, SleepHours, VitalityLevel, PainLevel, PainArea, CreatedAt')
       .in('Email', emails)
       .gte('Date', from),
     db.from('Calendar')
-      .select('Email, StartTime, Completed, Deloading, Bonus')
+      .select('Email, WorkoutID, StartTime, Completed, Deloading, Bonus')
       .in('Email', emails)
       .gte('StartTime', `${addDays(from, -1)}T00:00:00`)
       .lt('StartTime', `${to}T00:00:00`),
@@ -63,7 +65,7 @@ export async function loadDailyData(db: SupabaseClient, trainees: Trainee[], tod
   return trainees.map(t => {
     const calendar = (calendarRes.data ?? [])
       // a bonus workout counts only when done; skipping it is not a miss
-      .filter(c => c.Email === t.email && (!c.Bonus || c.Completed))
+      .filter(c => c.Email === t.email && (!c.Bonus || c.Completed) && !events.has(c.WorkoutID))
       .map(c => ({ date: ilDateOfTimestamp(c.StartTime), completed: !!c.Completed, deloading: !!c.Deloading }))
     // older history exists: add a marker so the "new trainee" rule never fires
     if (hasHistory.has(t.email)) calendar.push({ date: addDays(from, -2), completed: true, deloading: false })
