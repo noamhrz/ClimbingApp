@@ -3,7 +3,8 @@
 // בדיקת צורה מתמונה: בוחרים תרגיל, מעלים תמונה בנקודה הנמוכה, מתקנים נקודות אם צריך ושומרים.
 // למטה: ההתקדמות בתרגיל (שלד מוקדם מול אחרון, ציר רמות והיסטוריה עם ביקורות המאמן).
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import PoseCanvas from '@/components/form-check/PoseCanvas'
 import GhostOverlay from '@/components/form-check/GhostOverlay'
@@ -25,10 +26,17 @@ const STATUS = {
 } as const
 
 export default function FormCheckPage() {
+  return <Suspense fallback={null}><FormCheck /></Suspense>
+}
+
+function FormCheck() {
+  const params = useSearchParams()
+  const wantExercise = Number(params.get('exercise')) || null
+  const calendarId = Number(params.get('calendar')) || null
   const { currentUser, activeUser } = useAuth()
   const email = activeUser?.Email ?? ''
 
-  const [exercises, setExercises] = useState<FormCheckExercise[]>([])
+  const [exercises, setExercises] = useState<FormCheckExercise[] | null>(null)
   const [exId, setExId] = useState<number | null>(null)
   const [levels, setLevels] = useState<FormLevel[]>([])
   const [levelId, setLevelId] = useState<number | null>(null)
@@ -36,7 +44,7 @@ export default function FormCheckPage() {
   const [history, setHistory] = useState<FormCheck[]>([])
   const [loadErr, setLoadErr] = useState('')
 
-  const exercise = exercises.find(e => e.ExerciseID === exId) ?? null
+  const exercise = (exercises ?? []).find(e => e.ExerciseID === exId) ?? null
   const template = getTemplate(exercise?.TemplateKey)
 
   // photo + points
@@ -52,10 +60,10 @@ export default function FormCheckPage() {
 
   useEffect(() => {
     getFormCheckExercises()
-      .then(list => { setExercises(list); setExId(id => id ?? list[0]?.ExerciseID ?? null) })
+      .then(list => { setExercises(list); setExId(id => id ?? (list.some(e => e.ExerciseID === wantExercise) ? wantExercise : list[0]?.ExerciseID ?? null)) })
       .catch(() => setLoadErr('לא הצלחתי לטעון את התרגילים. האם הטבלאות של בדיקת צורה נוצרו?'))
     loadPose().catch(() => {}) // start loading the model in the background
-  }, [])
+  }, [wantExercise])
 
   const reloadHistory = useCallback(async () => {
     if (!email || !exId) return
@@ -110,7 +118,7 @@ export default function FormCheckPage() {
       await saveCheck(
         {
           Email: email, ExerciseID: exercise.ExerciseID, LevelID: levelId,
-          HandSide: template?.perSide ? side : null, FileID: fileId,
+          HandSide: template?.perSide ? side : null, CalendarID: calendarId, FileID: fileId,
           Keypoints: toStored(points, size.w, size.h), ImageAspect: size.w / size.h, CameraSide: cameraSide,
           CreatedBy: currentUser.Email, AdjustedBy: moved ? currentUser.Email : null,
         },
@@ -134,9 +142,10 @@ export default function FormCheckPage() {
       <h1 className="text-2xl font-bold">בדיקת צורה</h1>
       <p className="text-sm text-fg-3 mt-1">תמונה בנקודה הכי נמוכה של התרגיל. יש וידאו? עוצרים בנקודה הנמוכה ומצלמים מסך.</p>
       {loadErr && <p className="text-danger text-sm mt-3">{loadErr}</p>}
+      {!loadErr && exercises?.length === 0 && <p className="text-sm text-muted mt-3">עדיין אין תרגילים עם בדיקת צורה. מגדירים אותם בעורך התרגילים, בשדה &quot;בדיקת צורה מתמונה&quot;.</p>}
 
       <div className="flex gap-2 overflow-x-auto mt-4 pb-1" role="group" aria-label="תרגיל">
-        {exercises.map(e => (
+        {(exercises ?? []).map(e => (
           <button key={e.ExerciseID} onClick={() => { setExId(e.ExerciseID); setPoints(null) }}
             className={`shrink-0 min-h-11 px-4 rounded-lg border text-sm ${e.ExerciseID === exId ? 'bg-accent text-on-accent border-accent font-semibold' : 'bg-surface border-line text-fg-2'}`}>
             {e.Name}
@@ -169,6 +178,8 @@ export default function FormCheckPage() {
           </div>
         </section>
       )}
+
+      <PhotoGuide />
 
       <section className="mt-4">
         <label className="inline-flex items-center gap-2 min-h-11 px-4 rounded-lg bg-accent text-on-accent font-semibold cursor-pointer">
@@ -290,3 +301,44 @@ function Thumb({ check }: { check: FormCheck }) {
   return <img src={src} alt="" loading="lazy" className="w-20 h-24 object-cover rounded-lg shrink-0" />
 }
 
+const GUIDE: { title: string; steps: string[] }[] = [
+  { title: 'צילום טוב', steps: [
+    'מצלמים בדיוק מהצד, לא באלכסון. הטלפון בגובה האגן (ב-ATG בגובה הברך), ישר ולא מוטה.',
+    'כל הגוף בתמונה, מהראש ועד כפות הרגליים, ובלי אנשים נוספים בפריים.',
+    'בגדים צמודים ותאורה טובה עוזרים לזהות את המפרקים.',
+    'מצלמים בנקודה הכי נמוכה של התרגיל, כשמחזיקים שם שנייה-שתיים.',
+  ] },
+  { title: 'העלאת התמונה', steps: [
+    'בוחרים את התרגיל למעלה (וב-ATG גם איזו רגל קדימה, ואם יש גם רמה).',
+    'לוחצים "העלאת תמונה" ובוחרים תמונה מהגלריה, או מצלמים במקום.',
+    'בודקים שהנקודות הכחולות יושבות על המפרקים. נקודה שזזה? גוררים אותה באצבע למקום.',
+    'לוחצים על כל זווית ברשימה כדי לראות על התמונה מה נמדד.',
+    'לוחצים "שמירה ושליחה למאמן". התמונה נשמרת בתיקייה שלך והמאמן מקבל אותה לביקורת.',
+  ] },
+  { title: 'מתוך וידאו באייפון', steps: [
+    'פותחים את הווידאו באפליקציית תמונות ועוצרים (Pause) בנקודה הכי נמוכה. אפשר לגרור לאט את פס הפריימים למטה כדי לדייק.',
+    'מקישים פעם אחת על המסך כדי שהכפתורים ייעלמו.',
+    'מצלמים מסך: כפתור הצד + הגברת עוצמה יחד (באייפון עם כפתור בית: כפתור הצד + כפתור הבית).',
+    'בתצוגה המקדימה של צילום המסך אפשר לחתוך את השוליים, ואז "שמירה בתמונות".',
+  ] },
+  { title: 'מתוך וידאו באנדרואיד', steps: [
+    'ב-Google Photos: פותחים את הווידאו, "עריכה", גוררים לפריים הנמוך ובוחרים "ייצוא פריים". נשמרת תמונה נקייה בלי צילום מסך.',
+    'או: עוצרים בנקודה הנמוכה, מסתירים את הכפתורים ומצלמים מסך (כפתור ההפעלה + הנמכת עוצמה ברוב המכשירים).',
+  ] },
+]
+
+function PhotoGuide() {
+  return (
+    <details className="mt-4 bg-surface border border-line rounded-xl">
+      <summary className="cursor-pointer min-h-11 px-4 flex items-center font-semibold text-fg-2">איך מצלמים ומעלים (וגם מתוך וידאו)</summary>
+      <div className="px-4 pb-4 space-y-4">
+        {GUIDE.map(g => (
+          <div key={g.title}>
+            <h3 className="text-sm font-semibold text-accent">{g.title}</h3>
+            <ol className="list-decimal ps-5 mt-1 space-y-1 text-sm text-fg-2">{g.steps.map(x => <li key={x}>{x}</li>)}</ol>
+          </div>
+        ))}
+      </div>
+    </details>
+  )
+}

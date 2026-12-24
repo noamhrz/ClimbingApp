@@ -1,6 +1,6 @@
 // lib/form-check/templates.ts
-// Measuring templates for photo form checks. Each exercise in "ExerciseFormChecks" points at one
-// template by TemplateKey. All templates are for photos taken from the side.
+// Measuring templates for photo form checks. An exercise points at one template by
+// Exercises."FormCheckTemplate" (set in the exercise editor). All templates are for photos taken from the side.
 //
 // Points are in image pixels, indexed like MediaPipe Pose (33 body points), plus:
 //   TOE (33): tip of the front foot. Starts on the floor line at the ankle's height and can be dragged.

@@ -2,6 +2,7 @@
 //   daily   — every day, sent only when there are alerts
 //   weekly  — on Sunday, exceptions of the past week
 //   monthly — on the 1st, one card per trainee for the previous month
+//   formchecks — every 3 days, form-check photos waiting for review (only when there are any)
 //
 // GET /api/cron/coach-daily                          → cron run (all reports due today)
 // GET /api/cron/coach-daily?report=weekly&preview=1  → return that report's HTML, send nothing
@@ -17,11 +18,12 @@ import { mailerConfigured, mailerMissing, sendReportEmail } from '@/lib/reports/
 import { ilDate } from '@/lib/reports/dates'
 import { logReportRun } from '@/lib/reports/runlog'
 import { whatsappCoaches } from '@/lib/coach-whatsapp'
+import { buildFormChecks, formCheckReminderDue } from '@/lib/reports/form-checks-email'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-type Kind = ReportKind
+type Kind = ReportKind | 'formchecks'
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams
@@ -46,7 +48,8 @@ export async function GET(request: NextRequest) {
   // which reports run now
   const weekday = new Date(today + 'T12:00:00Z').getUTCDay()
   const kinds: Kind[] = requested ? [requested]
-    : ['daily', ...(weekday === 0 ? ['weekly' as const] : []), ...(today.endsWith('-01') ? ['monthly' as const] : [])]
+    : ['daily', ...(weekday === 0 ? ['weekly' as const] : []), ...(today.endsWith('-01') ? ['monthly' as const] : []),
+       ...(formCheckReminderDue(today) ? ['formchecks' as const] : [])]
 
   try {
     const db = getSupabaseAdmin()
@@ -55,6 +58,7 @@ export async function GET(request: NextRequest) {
     const build = (k: Kind) =>
       k === 'daily' ? buildDaily(db, trainees, today, now)
       : k === 'weekly' ? buildWeekly(db, trainees, today)
+      : k === 'formchecks' ? buildFormChecks(db, trainees, today)
       : buildMonthly(db, trainees, year, month)
 
     if (preview) {
@@ -78,6 +82,13 @@ export async function GET(request: NextRequest) {
         await sendReportEmail(e.subject, e.html, e.text)
         results[k] = { sent: true, count: e.count }
         // daily alerts also go to the coach's WhatsApp (a failure there doesn't fail the email)
+        if (k === 'formchecks' && e.whatsappCount && e.whatsapp) {
+          try {
+            results.formChecksWhatsApp = await whatsappCoaches(db, e.whatsappCount === 1 ? 'צילום אחד ממתין לביקורת' : `${e.whatsappCount} צילומים ממתינים לביקורת`, e.whatsapp, 'לתור הביקורת: בדיקות צורה')
+          } catch (err) {
+            results.formChecksWhatsApp = { error: err instanceof Error ? err.message : String(err) }
+          }
+        }
         if (k === 'daily' && e.whatsappCount && e.whatsapp) {
           try {
             results.dailyWhatsApp = await whatsappCoaches(db, e.whatsappCount === 1 ? 'מתאמן אחד צריך התייחסות' : `${e.whatsappCount} מתאמנים צריכים התייחסות`, e.whatsapp, 'פרטים מלאים במייל')

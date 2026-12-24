@@ -6,7 +6,7 @@
 // Set 1 lives in those fields, sets 2+ in MoreSets (see lib/exercise-log-writes.ts).
 
 import { useEffect, useRef, useState } from 'react'
-import { LuArrowLeftRight, LuCheck, LuX, LuCopy, LuImage, LuPlay, LuPlus, LuTimer, LuTrash2, LuTrophy } from 'react-icons/lu'
+import { LuArrowLeftRight, LuCamera, LuCheck, LuX, LuCopy, LuImage, LuPlay, LuPlus, LuTimer, LuTrash2, LuTrophy } from 'react-icons/lu'
 import NumberStepper from './NumberStepper'
 import Hint from './Hint'
 import { SET_KEYS, allSets, setHasValues, type SetVals } from '@/lib/exercise-log-writes'
@@ -49,6 +49,8 @@ interface Props {
   alt?: { name: string; onSwap: () => void }
   /** interval timer (repeaters) for this exercise, from the set on screen */
   onStartTimer?: () => void
+  /** link to the photo form check of this exercise (when the exercise has a form-check template) */
+  formCheckHref?: string
 }
 
 /** Personal record: heavier than ever, or the same top weight with more reps/time; without weight, more reps/time. */
@@ -112,7 +114,7 @@ export function exerciseSummary(o: any): string | null {
   return sideSetsSummary(o, false, o.isDuration)
 }
 
-export default function ExerciseStep({ exercise: ex, position, last, bests, onChange: onChangeExercise, onRest, setIndex, onGoSet, register, context, earlier, onSkip, alt, onStartTimer }: Props) {
+export default function ExerciseStep({ exercise: ex, position, last, bests, onChange: onChangeExercise, onRest, setIndex, onGoSet, register, context, earlier, onSkip, alt, onStartTimer, formCheckHref }: Props) {
   const [side, setSide] = useState<'R' | 'L'>('R')
   const [ownSetIdx, setOwnSetIdx] = useState(0)
   const controlled = setIndex != null
@@ -554,6 +556,11 @@ export default function ExerciseStep({ exercise: ex, position, last, bests, onCh
         {ex.VideoURL && (
           <a href={ex.VideoURL} target="_blank" rel="noopener noreferrer" className="h-[46px] px-3.5 rounded-xl border border-line bg-surface text-fg-3 text-[15px] font-semibold flex items-center gap-1.5">
             <LuPlay aria-hidden className="w-4 h-4" />וידאו
+          </a>
+        )}
+        {formCheckHref && (
+          <a href={formCheckHref} target="_blank" rel="noopener" className="h-[46px] px-3.5 rounded-xl border border-accent/50 bg-surface text-accent text-[15px] font-semibold flex items-center gap-1.5">
+            <LuCamera aria-hidden className="w-4 h-4" />בדיקת צורה
           </a>
         )}
         {ex.ImageURL && (

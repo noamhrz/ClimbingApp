@@ -14,6 +14,7 @@ export interface Exercise {
   is_dynamic: boolean
   dynamic_exercise_id?: number | null
   RoadmapCategoryID?: number | null
+  FormCheckTemplate?: string | null   // form-check template (lib/form-check/templates.ts); null = none
   CreatedBy?: string
   CreatedAt?: string
   UpdatedAt?: string
@@ -29,6 +30,7 @@ export interface ExerciseFormData {
   isDuration: boolean
   is_dynamic: boolean
   RoadmapCategoryID?: number | null
+  FormCheckTemplate?: string | null
 }
 
 export interface ExerciseLog {

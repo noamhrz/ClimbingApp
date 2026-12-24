@@ -5,19 +5,15 @@
 -- The photo itself stays in Google Drive through the existing media flow (MediaFiles);
 -- a form check only points at it by FileID.
 
--- 0) Find the ExerciseIDs to connect (step 4 below)
+-- 0) Find the ExerciseIDs (for the levels in step 6)
 -- SELECT "ExerciseID", "Name" FROM "Exercises"
 -- WHERE "Name" ILIKE '%split%' OR "Name" ILIKE '%ATG%' OR "Name" ILIKE '%romanian%' OR "Name" ILIKE '%RDL%'
 --    OR "Name" ILIKE '%good morning%' OR "Name" ILIKE '%pancake%' OR "Name" ILIKE '%פנקייק%';
 
--- 1) Which exercises have a form check, and which measuring template each uses.
---    TemplateKey is one of the templates in lib/form-check/templates.ts: 'atg' | 'rdl' | 'sgm' | 'pancake_standing'
-create table if not exists "ExerciseFormChecks" (
-  "ExerciseID" integer primary key references "Exercises"("ExerciseID") on delete cascade,
-  "TemplateKey" text not null,
-  "IsActive" boolean not null default true,
-  "CreatedAt" timestamptz not null default now()
-);
+-- 1) Which measuring template an exercise uses. Set in the exercise editor ("בדיקת צורה");
+--    NULL = no form check for this exercise. Values: templates in lib/form-check/templates.ts
+alter table "Exercises" add column if not exists "FormCheckTemplate" text
+  check ("FormCheckTemplate" in ('atg','rdl','sgm','pancake_standing'));
 
 -- 2) Progression levels of an exercise (e.g. ATG: elevated 15 cm -> elevated 5 cm -> floor).
 --    Optional target: the level counts as reached when TargetMetricKey reaches TargetValue.
@@ -69,7 +65,6 @@ create table if not exists "FormCheckMeasurements" (
 );
 
 -- 5) Row level security: own rows, a coach's active trainees, admin (same pattern as ExerciseLogs).
-alter table "ExerciseFormChecks" enable row level security;
 alter table "FormProgressionLevels" enable row level security;
 alter table "FormChecks" enable row level security;
 alter table "FormCheckMeasurements" enable row level security;
@@ -90,13 +85,7 @@ language sql stable security definer set search_path = public as $$
                  where u."Email" = auth.jwt() ->> 'email' and lower(u."Role"::text) in ('admin','coach'));
 $$;
 
--- Exercise settings and levels: everyone signed in reads; coaches and admins write.
-drop policy if exists "efc_read" on "ExerciseFormChecks";
-create policy "efc_read" on "ExerciseFormChecks" for select to authenticated using (true);
-drop policy if exists "efc_write" on "ExerciseFormChecks";
-create policy "efc_write" on "ExerciseFormChecks" for all to authenticated
-  using (form_check_is_staff()) with check (form_check_is_staff());
-
+-- Levels: everyone signed in reads; coaches and admins write.
 drop policy if exists "fpl_read" on "FormProgressionLevels";
 create policy "fpl_read" on "FormProgressionLevels" for select to authenticated using (true);
 drop policy if exists "fpl_write" on "FormProgressionLevels";
@@ -120,11 +109,8 @@ create policy "fc_service" on "FormChecks" for all to service_role using (true) 
 drop policy if exists "fcm_service" on "FormCheckMeasurements";
 create policy "fcm_service" on "FormCheckMeasurements" for all to service_role using (true) with check (true);
 
--- 6) Connect the exercises (replace the IDs with the ones from step 0) and add ATG levels.
--- insert into "ExerciseFormChecks" ("ExerciseID","TemplateKey") values
---   (<ATG_ID>, 'atg'), (<RDL_ID>, 'rdl'), (<SGM_ID>, 'sgm'), (<PANCAKE_ID>, 'pancake_standing')
--- on conflict ("ExerciseID") do update set "TemplateKey" = excluded."TemplateKey", "IsActive" = true;
---
+-- 6) Levels for ATG (replace <ATG_ID> with its ExerciseID from step 0). The exercises themselves
+--    are connected in the exercise editor: "בדיקת צורה" → choose the template.
 -- insert into "FormProgressionLevels" ("ExerciseID","LevelOrder","Name","TargetMetricKey","TargetValue") values
 --   (<ATG_ID>, 1, 'מוגבה 15 ס״מ', 'atg_knee', 130),
 --   (<ATG_ID>, 2, 'מוגבה 5 ס״מ',  'atg_knee', 130),

@@ -30,17 +30,16 @@ export interface FormCheck {
   FormCheckMeasurements: FormMeasurement[]
 }
 
+/** Exercises that have a form-check template set in the exercise editor */
 export async function getFormCheckExercises(): Promise<FormCheckExercise[]> {
   const { data, error } = await supabase
-    .from('ExerciseFormChecks')
-    .select('ExerciseID, TemplateKey, Exercises(Name)')
-    .eq('IsActive', true)
+    .from('Exercises')
+    .select('ExerciseID, Name, FormCheckTemplate')
+    .not('FormCheckTemplate', 'is', null)
+    .eq('Status', 'Active')
+    .order('Name')
   if (error) throw error
-  return (data ?? []).map((r: { ExerciseID: number; TemplateKey: string; Exercises: { Name: string } | { Name: string }[] | null }) => ({
-    ExerciseID: r.ExerciseID,
-    TemplateKey: r.TemplateKey,
-    Name: (Array.isArray(r.Exercises) ? r.Exercises[0]?.Name : r.Exercises?.Name) ?? `תרגיל ${r.ExerciseID}`,
-  }))
+  return (data ?? []).map(r => ({ ExerciseID: r.ExerciseID as number, TemplateKey: r.FormCheckTemplate as string, Name: r.Name as string }))
 }
 
 export async function getLevels(exerciseId: number): Promise<FormLevel[]> {

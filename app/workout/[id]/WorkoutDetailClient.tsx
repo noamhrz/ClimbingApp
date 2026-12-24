@@ -198,6 +198,18 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
   const [bestsByExercise, setBestsByExercise] = useState<Record<number, Bests>>({})
   const exerciseIdsKey = exercises.map(e => `${e.ExerciseID}:${e.isDuration ? 1 : 0}`).join(',')
 
+  // Exercises with a photo form check (Exercises.FormCheckTemplate): they get a "בדיקת צורה" button
+  const [formCheckIds, setFormCheckIds] = useState<Set<number>>(new Set())
+  const formIdsKey = [...new Set(exercises.map(e => e.ExerciseID))].sort().join(',')
+  useEffect(() => {
+    const ids = formIdsKey.split(',').filter(Boolean).map(Number)
+    if (!ids.length) return
+    let cancelled = false
+    supabase.from('Exercises').select('ExerciseID').in('ExerciseID', ids).not('FormCheckTemplate', 'is', null)
+      .then(({ data }) => { if (!cancelled && data) setFormCheckIds(new Set(data.map(x => x.ExerciseID as number))) })
+    return () => { cancelled = true }
+  }, [formIdsKey])
+
   // Alternative exercises (⇄) set in the workout editor (WorkoutsExercises.AltExerciseID): details by ID
   type AltInfo = { ExerciseID: number; Name: string; Description: string | null; IsSingleHand: boolean; isDuration: boolean; ImageURL: string | null; VideoURL: string | null }
   const [altInfo, setAltInfo] = useState<Record<number, AltInfo>>({})
@@ -1107,6 +1119,7 @@ export default function WorkoutDetailClient({ id }: { id: number }) {
             register={isCurrent ? fn => { finishRef.current = fn } : undefined}
             context={sl.ctx}
             earlier={earlierFor(ex, sl.set)}
+            formCheckHref={formCheckIds.has(ex.ExerciseID) ? `/form-check?exercise=${ex.ExerciseID}${calendarIdNum ? `&calendar=${calendarIdNum}` : ''}` : undefined}
             alt={ex.AltExerciseID && altInfo[ex.AltExerciseID] ? { name: altInfo[ex.AltExerciseID].Name, onSwap: () => swapToAlt(k) } : undefined}
             onStartTimer={ex.IntervalWorkSec || ex.isDuration ? () => {
               timerLastSet.current = null

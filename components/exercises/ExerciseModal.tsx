@@ -5,6 +5,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabaseClient'
+import { TEMPLATES } from '@/lib/form-check/templates'
 import { Exercise, ExerciseFormData } from '@/types/exercises'
 import { RoadmapCategory } from '@/types/dynamic-exercise'
 import { LuPlus, LuSave, LuTimer } from 'react-icons/lu'
@@ -35,6 +36,7 @@ export default function ExerciseModal({ exercise, onSave, onClose, isDuplicate =
         isDuration: false,
         is_dynamic: false,
         RoadmapCategoryID: null,
+        FormCheckTemplate: null,
       }
     }
 
@@ -59,6 +61,7 @@ export default function ExerciseModal({ exercise, onSave, onClose, isDuplicate =
       isDuration: false,
       is_dynamic: false,
       RoadmapCategoryID: null,
+      FormCheckTemplate: null,
     }
   })
 
@@ -98,6 +101,7 @@ export default function ExerciseModal({ exercise, onSave, onClose, isDuplicate =
         isDuration: exercise.isDuration || false,
         is_dynamic: exercise.is_dynamic || false,
         RoadmapCategoryID: exercise.RoadmapCategoryID ?? null,
+        FormCheckTemplate: exercise.FormCheckTemplate ?? null,
       })
     }
   }, [exercise, isDuplicate])
@@ -370,6 +374,27 @@ export default function ExerciseModal({ exercise, onSave, onClose, isDuplicate =
                 </select>
               </div>
             )}
+          </div>
+
+          {/* Form check template */}
+          <div className="bg-accent/10 border border-accent/30 rounded-lg p-4">
+            <label className="block text-sm font-medium text-fg mb-1.5" htmlFor="form-check-template">
+              📷 בדיקת צורה מתמונה
+            </label>
+            <select
+              id="form-check-template"
+              value={formData.FormCheckTemplate ?? ''}
+              onChange={(e) => setFormData({ ...formData, FormCheckTemplate: e.target.value || null })}
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-accent bg-surface"
+            >
+              <option value="">ללא</option>
+              {Object.values(TEMPLATES).map((t) => (
+                <option key={t.key} value={t.key}>{t.name}</option>
+              ))}
+            </select>
+            <p className="text-xs text-fg-3 mt-1">
+              כשנבחרת תבנית, בביצוע האימון יופיע כפתור &quot;בדיקת צורה&quot; והמדידות יגיעו לביקורת שלך
+            </p>
           </div>
 
           {/* Single Hand Checkbox */}
