@@ -7,6 +7,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import { saveExerciseLogs, withOccurrence, fillFromLogs } from '@/lib/exercise-log-writes'
+import { FREE_SESSION_CATEGORY } from '@/lib/free-session'
 import { useAuth, useActiveUserEmail } from '@/context/AuthContext'
 import WorkoutFlow, { FlowStep } from '@/components/workout-flow/WorkoutFlow'
 import ExerciseStep, { exerciseSummary } from '@/components/workout-flow/ExerciseStep'
@@ -217,7 +218,7 @@ export default function CalendarEditClient() {
         setActualMinutes(cal.ActualMinutes ?? null)
 
         // Workout + its exercise list, in parallel
-        const [{ data: w }, { data: rels }] = await Promise.all([
+        const [{ data: w0 }, { data: rels0 }] = await Promise.all([
           supabase.from('Workouts').select('*').eq('WorkoutID', cal.WorkoutID).maybeSingle(),
           supabase
             .from('WorkoutsExercises')
@@ -226,6 +227,22 @@ export default function CalendarEditClient() {
             .order('Block')
             .order('Order'),
         ])
+        // A free session has no exercise list of its own: its exercises are the ones that were logged,
+        // in the order they were done, and its climbs are whatever routes were logged with it
+        let w = w0
+        let rels = rels0
+        if (w0?.Category === FREE_SESSION_CATEGORY) {
+          const [{ data: freeLogs }, { data: freeClimbs }] = await Promise.all([logsP, climbLogsP])
+          const seen = new Set<string>()   // each appearance of an exercise (1st, 2nd time in the session)
+          rels = []
+          for (const l of freeLogs ?? []) {
+            const key = `${l.ExerciseID}:${l.Occurrence ?? 1}`
+            if (seen.has(key)) continue
+            seen.add(key)
+            rels.push({ ExerciseID: l.ExerciseID, Block: 1, Sets: null, Reps: null, Duration: null, Rest: null, Order: rels.length + 1 })
+          }
+          w = { ...w0, containExercise: rels.length > 0 || w0.containExercise, containClimbing: (freeClimbs?.length ?? 0) > 0 || w0.containClimbing }
+        }
         setWorkout(w)
 
         const ids = rels?.map((r) => r.ExerciseID) || []
