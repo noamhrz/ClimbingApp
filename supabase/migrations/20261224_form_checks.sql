@@ -109,8 +109,8 @@ create policy "fc_service" on "FormChecks" for all to service_role using (true) 
 drop policy if exists "fcm_service" on "FormCheckMeasurements";
 create policy "fcm_service" on "FormCheckMeasurements" for all to service_role using (true) with check (true);
 
--- 6) Levels for ATG (replace <ATG_ID> with its ExerciseID from step 0). The exercises themselves
---    are connected in the exercise editor: "בדיקת צורה" → choose the template.
+-- 6) Optional: levels can also be set here, but the exercise editor has a levels editor under
+--    "בדיקת צורה" (edit an existing exercise). Example for ATG (replace <ATG_ID>):
 -- insert into "FormProgressionLevels" ("ExerciseID","LevelOrder","Name","TargetMetricKey","TargetValue") values
 --   (<ATG_ID>, 1, 'מוגבה 15 ס״מ', 'atg_knee', 130),
 --   (<ATG_ID>, 2, 'מוגבה 5 ס״מ',  'atg_knee', 130),

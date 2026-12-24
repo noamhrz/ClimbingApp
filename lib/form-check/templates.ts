@@ -42,6 +42,8 @@ export interface Template {
   caveat: string
   tags: string[]              // quick review tags for the coach
   needsToe: boolean
+  /** the angles this template measures, for level targets in the editor */
+  metricKeys: { key: string; label: string }[]
   measure(P: Pt[], o: { side: Side | null; cameraSide: Side }): Result
 }
 
@@ -72,6 +74,7 @@ export function initialToe(P: Pt[], leg: Side): Pt {
 export const TEMPLATES: Record<string, Template> = {
   atg: {
     key: 'atg', name: 'ATG split squat', perSide: true, needsToe: true,
+    metricKeys: [{ key: 'atg_knee', label: 'כיפוף ברך קדמית' }, { key: 'atg_ankle', label: 'קרסול קדמי (כף רגל–שוק)' }],
     how: ['רגל קדמית שטוחה על המשטח, עקב אחורי באוויר.', 'יורדים לעומק המרבי ועוצרים שם.', 'מצלמים בדיוק מהצד, בגובה הברך, כך ששתי כפות הרגליים בתמונה.'],
     caveat: 'הנקודה הצהובה היא קצה כף הרגל הקדמית. גררו אותה לקצה הנעל אם היא לא שם.',
     tags: ['עקב קדמי מתרומם', 'ברך קורסת פנימה', 'אגן מסתובב', 'גו נופל קדימה'],
@@ -90,6 +93,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   rdl: {
     key: 'rdl', name: 'Romanian deadlift', perSide: false, needsToe: false,
+    metricKeys: [{ key: 'rdl_hip', label: 'כפיפת ירך' }, { key: 'rdl_knee', label: 'כיפוף ברך' }],
     how: ['יורדים עם גב ארוך עד הנקודה הנמוכה ביותר שבה הגב עדיין לא מתעגל.', 'מצלמים בדיוק מהצד, בגובה האגן.'],
     caveat: 'המודל לא רואה את עמוד השדרה. עיגול גב נבדק בעין, ויש לו תגית בביקורת.',
     tags: ['גב מתעגל', 'ברכיים כפופות מדי', 'משקל על הבהונות', 'מוט רחוק מהרגליים'],
@@ -107,6 +111,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   sgm: {
     key: 'sgm', name: 'Seated good morning', perSide: false, needsToe: false,
+    metricKeys: [{ key: 'sgm_trunk', label: 'הטיית הגו קדימה' }],
     how: ['יושבים עם גב ארוך ומטים את הגו קדימה עד הנקודה הנמוכה ביותר.', 'מצלמים בדיוק מהצד, בגובה האגן.'],
     caveat: '0° = גו זקוף, 90° = גו מקביל לרצפה.',
     tags: ['גב מתעגל', 'ראש נשמט', 'אגן נוטה אחורה'],
@@ -121,6 +126,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   pancake_standing: {
     key: 'pancake_standing', name: 'Standing pancake', perSide: false, needsToe: false,
+    metricKeys: [{ key: 'pcs_trunk', label: 'הטיית הגו קדימה' }],
     how: ['עומדים ברגליים פתוחות לצדדים ומטים את הגו קדימה ולמטה עד הסוף.', 'מצלמים בדיוק מהצד, בגובה האגן.'],
     caveat: '90° = גו מקביל לרצפה; מעל 90° הראש נמוך מהאגן.',
     tags: ['גב מתעגל', 'ברכיים כפופות', 'משקל על העקבים'],

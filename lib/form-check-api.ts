@@ -52,6 +52,37 @@ export async function getLevels(exerciseId: number): Promise<FormLevel[]> {
   return data ?? []
 }
 
+export type LevelDraft = Omit<FormLevel, 'LevelID' | 'ExerciseID' | 'LevelOrder'> & { LevelID?: number }
+
+/** Replace an exercise's levels with the given list, in this order. Removed levels are deleted
+ *  (checks that were on them keep their photo and angles, with no level). */
+export async function saveLevels(exerciseId: number, levels: LevelDraft[]): Promise<FormLevel[]> {
+  const current = await getLevels(exerciseId)
+  const keep = new Set(levels.map(l => l.LevelID).filter(Boolean))
+  const gone = current.filter(l => !keep.has(l.LevelID)).map(l => l.LevelID)
+  if (gone.length) {
+    const { error } = await supabase.from('FormProgressionLevels').delete().in('LevelID', gone)
+    if (error) throw error
+  }
+  // move the kept ones out of the way first, so the new order never collides with (ExerciseID, LevelOrder)
+  const kept = current.filter(l => keep.has(l.LevelID))
+  for (const [i, l] of kept.entries()) {
+    const { error } = await supabase.from('FormProgressionLevels').update({ LevelOrder: -1 - i }).eq('LevelID', l.LevelID)
+    if (error) throw error
+  }
+  for (const [i, l] of levels.entries()) {
+    const row = {
+      ExerciseID: exerciseId, LevelOrder: i + 1, Name: l.Name.trim(),
+      TargetMetricKey: l.TargetMetricKey || null, TargetValue: l.TargetValue ?? null, TargetDirection: l.TargetDirection,
+    }
+    const { error } = l.LevelID
+      ? await supabase.from('FormProgressionLevels').update(row).eq('LevelID', l.LevelID)
+      : await supabase.from('FormProgressionLevels').insert(row)
+    if (error) throw error
+  }
+  return getLevels(exerciseId)
+}
+
 export async function listChecks(email: string, exerciseId: number): Promise<FormCheck[]> {
   const { data, error } = await supabase
     .from('FormChecks')

@@ -6,6 +6,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabaseClient'
 import { TEMPLATES } from '@/lib/form-check/templates'
+import FormLevelsEditor from '@/components/form-check/FormLevelsEditor'
 import { Exercise, ExerciseFormData } from '@/types/exercises'
 import { RoadmapCategory } from '@/types/dynamic-exercise'
 import { LuPlus, LuSave, LuTimer } from 'react-icons/lu'
@@ -395,6 +396,9 @@ export default function ExerciseModal({ exercise, onSave, onClose, isDuplicate =
             <p className="text-xs text-fg-3 mt-1">
               כשנבחרת תבנית, בביצוע האימון יופיע כפתור &quot;בדיקת צורה&quot; והמדידות יגיעו לביקורת שלך
             </p>
+            {formData.FormCheckTemplate && (isEditing && exercise
+              ? <FormLevelsEditor exerciseId={exercise.ExerciseID} templateKey={formData.FormCheckTemplate} />
+              : <p className="text-xs text-fg-3 mt-2">רמות פרוגרשן מגדירים אחרי שהתרגיל נשמר, בעריכה שלו.</p>)}
           </div>
 
           {/* Single Hand Checkbox */}
