@@ -8,7 +8,7 @@ import { useState, useRef, useEffect, createContext, useContext } from 'react'
 import {
   LuUser, LuLogOut, LuLayoutDashboard, LuCalendarDays, LuDumbbell, LuChartLine, LuBookOpen,
   LuChartColumn, LuTrendingUp, LuMap, LuSettings, LuFileChartColumn, LuClipboardList, LuPuzzle, LuUsers,
-  LuTarget, LuFolder, LuEye, LuChevronDown, LuCalendarCheck, LuNotebookPen, LuMenu, LuMegaphone } from 'react-icons/lu'
+  LuTarget, LuFolder, LuEye, LuChevronDown, LuCalendarCheck, LuNotebookPen, LuMenu, LuMegaphone, LuCamera } from 'react-icons/lu'
 
 const ic = 'w-4 h-4 shrink-0'
 
@@ -183,6 +183,7 @@ export default function UserHeader() {
             <DropdownItem href={statsHref}><LuChartColumn aria-hidden className={ic} />סטטיסטיקות</DropdownItem>
             <DropdownItem href="/exercise-analytics"><LuTrendingUp aria-hidden className={ic} />ניתוח תרגילים</DropdownItem>
             <DropdownItem href="/roadmap-progress"><LuMap aria-hidden className={ic} />מפת ההתקדמות</DropdownItem>
+            <DropdownItem href="/form-check"><LuCamera aria-hidden className={ic} />בדיקת צורה</DropdownItem>
             {isCoachOrAdmin && <DropdownItem href="/reports/monthly"><LuFileChartColumn aria-hidden className={ic} />דו״ח חודשי</DropdownItem>}
           </NavDropdown>
 
@@ -194,6 +195,7 @@ export default function UserHeader() {
               <DropdownItem href="/exercises"><LuDumbbell aria-hidden className={ic} />תרגילים</DropdownItem>
               <DropdownItem href="/exercises/dynamic"><LuPuzzle aria-hidden className={ic} />תרגילים דינמיים</DropdownItem>
               <DropdownItem href="/workouts-editor"><LuNotebookPen aria-hidden className={ic} />עורך אימונים</DropdownItem>
+              <DropdownItem href="/coach/form-review"><LuCamera aria-hidden className={ic} />ביקורת בדיקות צורה</DropdownItem>
               {isAdmin && <DropdownItem href="/admin/broadcast"><LuMegaphone aria-hidden className={ic} />הודעה לכל המתאמנים</DropdownItem>}
               {isAdmin && <DropdownItem href="/admin/roadmap-builder"><LuMap aria-hidden className={ic} />בניית Roadmap</DropdownItem>}
               {isAdmin && <DropdownItem href="/admin/roadmap-progress"><LuChartColumn aria-hidden className={ic} />עדכון התקדמות Roadmap</DropdownItem>}
@@ -266,6 +268,7 @@ export default function UserHeader() {
             <SheetLink href={statsHref} onClick={() => setMoreOpen(false)} icon={<LuChartColumn />}>סטטיסטיקות</SheetLink>
             <SheetLink href="/exercise-analytics" onClick={() => setMoreOpen(false)} icon={<LuTrendingUp />}>ניתוח תרגילים</SheetLink>
             <SheetLink href="/roadmap-progress" onClick={() => setMoreOpen(false)} icon={<LuMap />}>מפת ההתקדמות</SheetLink>
+            <SheetLink href="/form-check" onClick={() => setMoreOpen(false)} icon={<LuCamera />}>בדיקת צורה</SheetLink>
             {isCoachOrAdmin && <SheetLink href="/reports/monthly" onClick={() => setMoreOpen(false)} icon={<LuFileChartColumn />}>דו״ח חודשי</SheetLink>}
           </SheetGroup>
           {isCoachOrAdmin && (
@@ -275,6 +278,7 @@ export default function UserHeader() {
               <SheetLink href="/exercises" onClick={() => setMoreOpen(false)} icon={<LuDumbbell />}>תרגילים</SheetLink>
               <SheetLink href="/exercises/dynamic" onClick={() => setMoreOpen(false)} icon={<LuPuzzle />}>תרגילים דינמיים</SheetLink>
               <SheetLink href="/workouts-editor" onClick={() => setMoreOpen(false)} icon={<LuNotebookPen />}>עורך אימונים</SheetLink>
+              <SheetLink href="/coach/form-review" onClick={() => setMoreOpen(false)} icon={<LuCamera />}>ביקורת בדיקות צורה</SheetLink>
               {isAdmin && <SheetLink href="/admin/broadcast" onClick={() => setMoreOpen(false)} icon={<LuMegaphone />}>הודעה לכל המתאמנים</SheetLink>}
               {isAdmin && <SheetLink href="/admin/roadmap-builder" onClick={() => setMoreOpen(false)} icon={<LuMap />}>בניית Roadmap</SheetLink>}
               {isAdmin && <SheetLink href="/admin/roadmap-progress" onClick={() => setMoreOpen(false)} icon={<LuChartColumn />}>עדכון התקדמות Roadmap</SheetLink>}
