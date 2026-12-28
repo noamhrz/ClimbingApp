@@ -65,6 +65,8 @@ export async function runTaskReminders(db: SupabaseClient, tw: Twilio, today: st
     const advance = () => db.from(table).update({ ReminderStage: r!.stage }).eq('TodoID', t.TodoID)
     if (!phone) { out.skipped++; await advance(); continue } // nobody to tell: don't keep retrying
     if (!WA_TEMPLATES.task_reminder) { out.skipped++; continue } // template not approved yet: try again tomorrow
+    // with the button template, tapping "ביצעתי" marks the task done (app/api/webhooks/whatsapp)
+    const withButton = !!WA_TEMPLATES.task_reminder_done
     const firstName = (userBy.get(to)?.Name ?? '').split(' ')[0]
     const task = table === 'CoachTodos' ? `${trainee?.Name ?? s.Email}: ${t.Task}` : t.Task
     // the template has no link of its own: the session's page goes after the due date
@@ -74,12 +76,13 @@ export async function runTaskReminders(db: SupabaseClient, tw: Twilio, today: st
       const msg = await tw.messages.create({
         from: TWILIO_FROM,
         to: `whatsapp:${phone}`,
-        contentSid: WA_TEMPLATES.task_reminder,
+        contentSid: withButton ? WA_TEMPLATES.task_reminder_done : WA_TEMPLATES.task_reminder,
         contentVariables: JSON.stringify({ '1': waVar(firstName, 'שלום'), '2': waVar(task), '3': waVar(when) }),
       })
       await advance()
       await db.from('WhatsAppLog').insert({
         Email: to, CalendarID: null, MessageSid: msg.sid, TemplateName: 'task_reminder', Status: 'sent', SentAt: new Date().toISOString(),
+        ...(withButton ? { TodoTable: table, TodoID: t.TodoID } : {}),
       })
       out.sent++
       await new Promise(res => setTimeout(res, 1000))

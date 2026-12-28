@@ -8,7 +8,7 @@ import { useState, useRef, useEffect, createContext, useContext } from 'react'
 import {
   LuUser, LuLogOut, LuLayoutDashboard, LuCalendarDays, LuDumbbell, LuChartLine, LuBookOpen,
   LuChartColumn, LuTrendingUp, LuMap, LuSettings, LuFileChartColumn, LuClipboardList, LuPuzzle, LuUsers,
-  LuTarget, LuFolder, LuEye, LuChevronDown, LuCalendarCheck, LuNotebookPen, LuMenu, LuMegaphone } from 'react-icons/lu'
+  LuTarget, LuFolder, LuEye, LuChevronDown, LuCalendarCheck, LuListChecks, LuNotebookPen, LuMenu, LuMegaphone } from 'react-icons/lu'
 
 const ic = 'w-4 h-4 shrink-0'
 
@@ -206,6 +206,7 @@ export default function UserHeader() {
             <DropdownItem href="/profile"><LuUser aria-hidden className={ic} />פרופיל</DropdownItem>
             <DropdownItem href={goalsHref}><LuTarget aria-hidden className={ic} />יעדים</DropdownItem>
             <DropdownItem href="/monthly-sessions"><LuCalendarCheck aria-hidden className={ic} />פגישות חודשיות</DropdownItem>
+            <DropdownItem href="/monthly-tasks"><LuListChecks aria-hidden className={ic} />משימות חודשיות</DropdownItem>
             <DropdownItem href="/media"><LuFolder aria-hidden className={ic} />מדיה</DropdownItem>
           </NavDropdown>
 
@@ -285,6 +286,7 @@ export default function UserHeader() {
             <SheetLink href="/profile" onClick={() => setMoreOpen(false)} icon={<LuUser />}>פרופיל</SheetLink>
             <SheetLink href={goalsHref} onClick={() => setMoreOpen(false)} icon={<LuTarget />}>יעדים</SheetLink>
             <SheetLink href="/monthly-sessions" onClick={() => setMoreOpen(false)} icon={<LuCalendarCheck />}>פגישות חודשיות</SheetLink>
+            <SheetLink href="/monthly-tasks" onClick={() => setMoreOpen(false)} icon={<LuListChecks />}>משימות חודשיות</SheetLink>
             <SheetLink href="/media" onClick={() => setMoreOpen(false)} icon={<LuFolder />}>מדיה</SheetLink>
           </SheetGroup>
         </div>
