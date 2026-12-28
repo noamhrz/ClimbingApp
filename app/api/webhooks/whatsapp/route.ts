@@ -34,6 +34,12 @@ export async function POST(request: NextRequest) {
     formData.forEach((value, key) => { allFields[key] = value as string })
     console.log('[WhatsApp Webhook] Incoming data:', JSON.stringify(allFields, null, 2))
 
+    // "ביצעתי ✅" on a task reminder: mark that monthly-session task done
+    if (buttonPayload === 'task_done') {
+      await markTaskDone(originalMessageSid, formData.get('From') as string)
+      return NextResponse.json({ received: true }, { status: 200 })
+    }
+
     if (buttonPayload !== 'completed' && buttonPayload !== 'daily_workout_status') {
       return NextResponse.json({ received: true }, { status: 200 })
     }
@@ -140,4 +146,27 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ received: true }, { status: 200 })
+}
+
+// The reminder's log row says which task it was about (lib/task-reminders.ts). The person just
+// wrote to us, so a plain reply (no template) is allowed.
+async function markTaskDone(originalSid: string, from: string) {
+  const db = getSupabaseAdmin()
+  const reply = (body: string) => getTwilioClient().messages.create({ from: TWILIO_FROM, to: from, body })
+    .catch(err => console.error('task_done reply failed:', err))
+  const { data: log } = await db.from('WhatsAppLog').select('LogID, TodoTable, TodoID').eq('MessageSid', originalSid).maybeSingle()
+  const table = log?.TodoTable
+  if (!log || (table !== 'AthleteTodos' && table !== 'CoachTodos') || !log.TodoID) {
+    console.error('task_done: no task for message', originalSid)
+    await reply('לא הצלחתי לזהות את המשימה. אפשר לסמן אותה באפליקציה: https://app.noam-herz-climbing.com/monthly-tasks')
+    return
+  }
+  const { data: todo } = await db.from(table).select('Task, Completed').eq('TodoID', log.TodoID).maybeSingle()
+  if (!todo) { await reply('המשימה הזאת כבר לא קיימת.'); return }
+  if (!todo.Completed) {
+    const { error } = await db.from(table).update({ Completed: true, CompletedAt: new Date().toISOString() }).eq('TodoID', log.TodoID)
+    if (error) { console.error('task_done update failed:', error); await reply('משהו השתבש. אפשר לסמן באפליקציה: https://app.noam-herz-climbing.com/monthly-tasks'); return }
+  }
+  await db.from('WhatsAppLog').update({ Status: 'completed' }).eq('LogID', log.LogID)
+  await reply(todo.Completed ? `המשימה "${todo.Task}" כבר מסומנת כבוצעה 👍` : `✅ מעולה! סימנתי את "${todo.Task}" כבוצעה.`)
 }
