@@ -10,6 +10,7 @@ import type { Twilio } from 'twilio'
 import { normalizePhone } from '@/lib/phone'
 import { isActiveUser } from '@/lib/active-users'
 import { TWILIO_FROM, WA_TEMPLATES, waVar } from '@/lib/whatsapp-templates'
+import { APP_URL } from '@/lib/reports/email-kit'
 
 interface Todo { TodoID: number; SessionID: number; Task: string; Completed: boolean; DueDate: string | null; ReminderStage: number | null }
 type Table = 'CoachTodos' | 'AthleteTodos'
@@ -43,9 +44,9 @@ export async function runTaskReminders(db: SupabaseClient, tw: Twilio, today: st
   out.due = items.length
   if (!items.length) return out
 
-  const { data: sessions } = await db.from('MonthlySessions').select('SessionID, Email, CoachEmail')
+  const { data: sessions } = await db.from('MonthlySessions').select('SessionID, Email, CoachEmail, Year, Month')
     .in('SessionID', [...new Set(items.map(x => x.t.SessionID))])
-  const sessionById = new Map((sessions ?? []).map(s => [s.SessionID, s as { SessionID: number; Email: string; CoachEmail: string }]))
+  const sessionById = new Map((sessions ?? []).map(s => [s.SessionID, s as { SessionID: number; Email: string; CoachEmail: string; Year: number; Month: number }]))
   const emails = [...new Set((sessions ?? []).flatMap(s => [s.Email, s.CoachEmail]).filter(Boolean))]
   const [{ data: users }, { data: profiles }] = await Promise.all([
     db.from('Users').select('Email, Name, Status, IsActive').in('Email', emails),
@@ -66,12 +67,15 @@ export async function runTaskReminders(db: SupabaseClient, tw: Twilio, today: st
     if (!WA_TEMPLATES.task_reminder) { out.skipped++; continue } // template not approved yet: try again tomorrow
     const firstName = (userBy.get(to)?.Name ?? '').split(' ')[0]
     const task = table === 'CoachTodos' ? `${trainee?.Name ?? s.Email}: ${t.Task}` : t.Task
+    // the template has no link of its own: the session's page goes after the due date
+    const link = `${APP_URL}/monthly-sessions?email=${encodeURIComponent(s.Email)}&month=${s.Month}&year=${s.Year}`
+    const when = `${r!.when} · לעדכון: ${link}`
     try {
       const msg = await tw.messages.create({
         from: TWILIO_FROM,
         to: `whatsapp:${phone}`,
         contentSid: WA_TEMPLATES.task_reminder,
-        contentVariables: JSON.stringify({ '1': waVar(firstName, 'שלום'), '2': waVar(task), '3': waVar(r!.when) }),
+        contentVariables: JSON.stringify({ '1': waVar(firstName, 'שלום'), '2': waVar(task), '3': waVar(when) }),
       })
       await advance()
       await db.from('WhatsAppLog').insert({
