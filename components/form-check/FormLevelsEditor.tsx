@@ -1,104 +1,148 @@
 'use client'
 
 // Progression levels of an exercise with a form check (e.g. ATG: elevated 15 cm → elevated 5 cm → floor).
-// Shown in the exercise editor under the form-check template. Each level can have a target angle:
-// the trainee reaches the level when the chosen angle gets to the value.
+// Shown in the exercise editor under the form-check template. Levels are defined one at a time:
+// fill in the level, "הבא" saves it and opens the next one, "סיימתי" saves it and closes.
+// Each level can have a target angle: the trainee reaches the level when the angle gets to the value.
 
 import { useEffect, useState } from 'react'
 import { getTemplate } from '@/lib/form-check/templates'
 import { getLevels, saveLevels, type LevelDraft } from '@/lib/form-check-api'
-import { LuChevronDown, LuChevronUp, LuPlus, LuTrash2 } from 'react-icons/lu'
-
-const empty = (): LevelDraft => ({ Name: '', TargetMetricKey: null, TargetValue: null, TargetDirection: 'max' })
+import { LuChevronDown, LuChevronUp, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu'
 
 export default function FormLevelsEditor({ exerciseId, templateKey }: { exerciseId: number; templateKey: string }) {
   const metrics = getTemplate(templateKey)?.metricKeys ?? []
+  const blank = (): LevelDraft => ({ Name: '', TargetMetricKey: metrics[0]?.key ?? null, TargetValue: null, TargetDirection: 'max' })
+
   const [levels, setLevels] = useState<LevelDraft[] | null>(null)
-  const [dirty, setDirty] = useState(false)
+  const [editing, setEditing] = useState<number | null>(null)   // index being edited; levels.length = a new one
+  const [draft, setDraft] = useState<LevelDraft>(blank)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
     let cancelled = false
     getLevels(exerciseId)
-      .then(l => { if (!cancelled) setLevels(l) })
+      .then(l => {
+        if (cancelled) return
+        setLevels(l)
+        if (!l.length) setEditing(0)   // no levels yet: open the first one straight away
+      })
       .catch(() => { if (!cancelled) { setLevels([]); setMsg('לא הצלחתי לטעון רמות. האם ה-SQL של בדיקת צורה הורץ?') } })
     return () => { cancelled = true }
   }, [exerciseId])
 
-  const edit = (i: number, patch: Partial<LevelDraft>) => {
-    setLevels(ls => ls && ls.map((l, j) => (j === i ? { ...l, ...patch } : l))); setDirty(true); setMsg('')
-  }
-  const move = (i: number, d: -1 | 1) => {
-    setLevels(ls => {
-      if (!ls || i + d < 0 || i + d >= ls.length) return ls
-      const n = [...ls]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n
-    }); setDirty(true)
-  }
+  const label = (k: string | null) => metrics.find(m => m.key === k)?.label ?? ''
+  const summary = (l: LevelDraft) =>
+    l.TargetMetricKey && l.TargetValue != null ? `${label(l.TargetMetricKey)}: ${l.TargetDirection === 'max' ? 'לפחות' : 'עד'} ${l.TargetValue}°` : 'בלי יעד'
 
-  async function save() {
-    if (!levels) return
-    if (levels.some(l => !l.Name.trim())) { setMsg('לכל רמה צריך שם'); return }
+  async function persist(next: LevelDraft[]) {
     setBusy(true); setMsg('')
-    try { setLevels(await saveLevels(exerciseId, levels)); setDirty(false); setMsg('הרמות נשמרו') }
-    catch (e) { setMsg(e instanceof Error ? `השמירה נכשלה: ${e.message}` : 'השמירה נכשלה') }
+    try { const saved = await saveLevels(exerciseId, next); setLevels(saved); return saved }
+    catch (e) { setMsg(e instanceof Error ? `השמירה נכשלה: ${e.message}` : 'השמירה נכשלה'); return null }
     finally { setBusy(false) }
   }
 
+  async function commit(then: 'next' | 'done') {
+    if (!levels || editing === null) return
+    const filled = draft.Name.trim() !== ''
+    if (!filled && then === 'next') { setMsg('לרמה צריך שם'); return }
+    let saved: LevelDraft[] | null = levels
+    if (filled) {
+      const clean = { ...draft, TargetValue: draft.TargetMetricKey ? draft.TargetValue : null }
+      const next = editing < levels.length ? levels.map((l, i) => (i === editing ? { ...l, ...clean } : l)) : [...levels, clean]
+      saved = await persist(next)
+      if (!saved) return
+    }
+    if (then === 'next') { setEditing(saved.length); setDraft(blank()) }
+    else { setEditing(null); setDraft(blank()) }
+  }
+
+  const open = (i: number) => { if (!levels) return; setEditing(i); setDraft(i < levels.length ? { ...levels[i] } : blank()); setMsg('') }
+
   if (!levels) return <p className="text-xs text-fg-3 mt-3">טוען רמות…</p>
+  const isNew = editing !== null && editing >= levels.length
 
   return (
     <div className="mt-3 border-t border-accent/30 pt-3">
       <p className="text-sm font-medium text-fg">רמות פרוגרשן</p>
-      <p className="text-xs text-fg-3 mt-0.5">מהקלה לקשה. המתאמן בוחר רמה כשהוא מעלה צילום, והיעד מסמן מתי אפשר לעלות רמה.</p>
+      <p className="text-xs text-fg-3 mt-0.5">מהקלה לקשה. מגדירים רמה אחת בכל פעם.</p>
 
-      <ol className="space-y-2 mt-2">
-        {levels.map((l, i) => (
-          <li key={l.LevelID ?? `new-${i}`} className="bg-surface border border-line rounded-lg p-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted w-5 text-center">{i + 1}</span>
-              <input value={l.Name} onChange={e => edit(i, { Name: e.target.value })} placeholder="שם הרמה, למשל: מוגבה 15 ס״מ"
-                aria-label={`שם רמה ${i + 1}`} className="flex-1 min-w-0 border border-line rounded-lg px-2.5 py-2 text-base bg-raised text-fg" />
-              <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="להזיז למעלה" className="w-9 h-9 grid place-items-center rounded-lg border border-line text-fg-3 disabled:opacity-30"><LuChevronUp aria-hidden /></button>
-              <button type="button" onClick={() => move(i, 1)} disabled={i === levels.length - 1} aria-label="להזיז למטה" className="w-9 h-9 grid place-items-center rounded-lg border border-line text-fg-3 disabled:opacity-30"><LuChevronDown aria-hidden /></button>
-              <button type="button" onClick={() => { setLevels(ls => ls && ls.filter((_, j) => j !== i)); setDirty(true) }} aria-label={`מחיקת רמה ${i + 1}`} className="w-9 h-9 grid place-items-center rounded-lg border border-line text-danger"><LuTrash2 aria-hidden /></button>
-            </div>
-            {metrics.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 mt-2 ps-7 text-sm text-fg-3">
-                <span>יעד:</span>
-                <select value={l.TargetMetricKey ?? ''} onChange={e => edit(i, { TargetMetricKey: e.target.value || null })}
-                  aria-label={`זווית היעד של רמה ${i + 1}`} className="border border-line rounded-lg px-2 py-1.5 text-base bg-raised text-fg">
-                  <option value="">ללא</option>
+      {levels.length > 0 && (
+        <ol className="mt-2 divide-y divide-line border border-line rounded-lg bg-surface">
+          {levels.map((l, i) => (
+            <li key={l.LevelID ?? i} className={`flex items-center gap-2 px-2.5 py-2 ${editing === i ? 'bg-raised' : ''}`}>
+              <span className="w-6 h-6 grid place-items-center rounded-full bg-accent/15 text-accent text-xs font-bold shrink-0">{i + 1}</span>
+              <button type="button" onClick={() => open(i)} className="flex-1 min-w-0 text-start">
+                <span className="block text-sm text-fg truncate">{l.Name}</span>
+                <span className="block text-xs text-fg-3">{summary(l)}</span>
+              </button>
+              <button type="button" onClick={() => open(i)} aria-label={`עריכת ${l.Name}`} className="w-9 h-9 grid place-items-center rounded-lg text-fg-3"><LuPencil aria-hidden /></button>
+              <button type="button" disabled={busy || i === 0} aria-label="להזיז למעלה"
+                onClick={() => { const n = [...levels]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setEditing(null); persist(n) }}
+                className="w-9 h-9 grid place-items-center rounded-lg text-fg-3 disabled:opacity-30"><LuChevronUp aria-hidden /></button>
+              <button type="button" disabled={busy || i === levels.length - 1} aria-label="להזיז למטה"
+                onClick={() => { const n = [...levels]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; setEditing(null); persist(n) }}
+                className="w-9 h-9 grid place-items-center rounded-lg text-fg-3 disabled:opacity-30"><LuChevronDown aria-hidden /></button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {editing !== null ? (
+        <div className="mt-2 border border-accent/50 rounded-lg p-3 bg-surface">
+          <p className="text-sm font-semibold text-accent">{isNew ? `רמה ${levels.length + 1}` : `עריכת רמה ${editing + 1}`}</p>
+          <label className="block text-xs text-fg-3 mt-2" htmlFor="level-name">שם הרמה</label>
+          <input id="level-name" autoFocus value={draft.Name} onChange={e => { setDraft(d => ({ ...d, Name: e.target.value })); setMsg('') }}
+            placeholder={levels.length ? 'למשל: מוגבה 5 ס״מ' : 'למשל: מוגבה 15 ס״מ'}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit('next') } }}
+            className="w-full mt-1 border border-line rounded-lg px-3 py-2 text-base bg-raised text-fg" />
+
+          {metrics.length > 0 && (
+            <>
+              <p className="text-xs text-fg-3 mt-3">יעד למעבר לרמה הבאה (לא חובה)</p>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <select value={draft.TargetMetricKey ?? ''} onChange={e => setDraft(d => ({ ...d, TargetMetricKey: e.target.value || null }))}
+                  aria-label="זווית היעד" className="border border-line rounded-lg px-2 py-2 text-base bg-raised text-fg">
+                  <option value="">בלי יעד</option>
                   {metrics.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
                 </select>
-                {l.TargetMetricKey && (
+                {draft.TargetMetricKey && (
                   <>
-                    <select value={l.TargetDirection} onChange={e => edit(i, { TargetDirection: e.target.value as 'max' | 'min' })}
-                      aria-label="כיוון היעד" className="border border-line rounded-lg px-2 py-1.5 text-base bg-raised text-fg">
+                    <select value={draft.TargetDirection} onChange={e => setDraft(d => ({ ...d, TargetDirection: e.target.value as 'max' | 'min' }))}
+                      aria-label="כיוון היעד" className="border border-line rounded-lg px-2 py-2 text-base bg-raised text-fg">
                       <option value="max">לפחות</option>
                       <option value="min">לכל היותר</option>
                     </select>
-                    <input type="number" inputMode="numeric" value={l.TargetValue ?? ''} onChange={e => edit(i, { TargetValue: e.target.value === '' ? null : Number(e.target.value) })}
-                      aria-label="ערך היעד במעלות" className="w-20 border border-line rounded-lg px-2 py-1.5 text-base bg-raised text-fg" />
-                    <span>°</span>
+                    <span className="flex items-center gap-1">
+                      <input type="number" inputMode="numeric" value={draft.TargetValue ?? ''} aria-label="ערך היעד במעלות"
+                        onChange={e => setDraft(d => ({ ...d, TargetValue: e.target.value === '' ? null : Number(e.target.value) }))}
+                        className="w-20 border border-line rounded-lg px-2 py-2 text-base bg-raised text-fg" />°
+                    </span>
                   </>
                 )}
               </div>
-            )}
-          </li>
-        ))}
-      </ol>
+            </>
+          )}
 
-      <div className="flex flex-wrap gap-2 mt-2">
-        <button type="button" onClick={() => { setLevels(ls => [...(ls ?? []), empty()]); setDirty(true) }}
-          className="min-h-10 px-3 rounded-lg border border-dashed border-line-strong text-fg-3 text-sm flex items-center gap-1.5"><LuPlus aria-hidden />רמה</button>
-        {dirty && (
-          <button type="button" onClick={save} disabled={busy} className="min-h-10 px-4 rounded-lg bg-accent text-on-accent text-sm font-semibold disabled:opacity-50">
-            {busy ? 'שומר…' : 'שמירת רמות'}
-          </button>
-        )}
-      </div>
-      {dirty && levels.length < 1 && <p className="text-xs text-fg-3 mt-1">שמירה בלי רמות מוחקת את כל הרמות של התרגיל.</p>}
+          <div className="flex flex-wrap gap-2 mt-3">
+            <button type="button" onClick={() => commit('next')} disabled={busy}
+              className="min-h-11 px-4 rounded-lg bg-accent text-on-accent text-sm font-semibold disabled:opacity-50">
+              {busy ? 'שומר…' : isNew ? 'הבא: רמה נוספת' : 'שמירה והוספת רמה'}
+            </button>
+            <button type="button" onClick={() => commit('done')} disabled={busy}
+              className="min-h-11 px-4 rounded-lg border border-line text-fg-2 text-sm font-semibold disabled:opacity-50">סיימתי</button>
+            {!isNew && (
+              <button type="button" disabled={busy} aria-label={`מחיקת רמה ${editing + 1}`}
+                onClick={() => { const n = levels.filter((_, i) => i !== editing); setEditing(null); persist(n) }}
+                className="min-h-11 px-3 rounded-lg text-danger text-sm flex items-center gap-1.5 ms-auto"><LuTrash2 aria-hidden />מחיקה</button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => open(levels.length)}
+          className="mt-2 min-h-11 px-3 rounded-lg border border-dashed border-line-strong text-fg-3 text-sm flex items-center gap-1.5"><LuPlus aria-hidden />הוספת רמה</button>
+      )}
       {msg && <p className="text-xs text-fg-2 mt-1" role="status">{msg}</p>}
     </div>
   )
